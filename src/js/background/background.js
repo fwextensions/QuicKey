@@ -153,7 +153,7 @@ chrome.runtime.onConnect.addListener(port => {
 		// the port this worker made for itself at startup, below, rather than
 		// one a page opened in init.js
 	const isStandIn = port.isStandIn === true;
-	let closedByEsc = false;
+	let closedOnPurpose = false;
 
 DEBUG && console.log("== onConnect", port.name, state.startingUp);
 
@@ -172,7 +172,9 @@ DEBUG && console.log("== onConnect", port.name, state.startingUp);
 // TODO: this only needs to be done for the menu case
 	port.onMessage.addListener(message => {
 //console.log("---- background: onMessage", port.name, message);
-		closedByEsc = (message == "closedByEsc");
+			// the page says when it's closing because of something the user
+			// did in it, either pressing esc or picking an item
+		closedOnPurpose = (message == "closedByEsc" || message == "pickedItem");
 	});
 
 	port.onDisconnect.addListener(port => {
@@ -191,7 +193,10 @@ DEBUG && console.log("== onConnect", port.name, state.startingUp);
 			// starts, not when the user opens anything.  it drops right away if
 			// the popup page was already closing, such as after a hide behavior
 			// change, which woke the worker and then switched to the previous tab.
-		if (!isStandIn && !closedByEsc && Date.now() - connectTime < MaxPopupLifetime) {
+			// nor can a menu that said it was closing: without that, picking a
+			// tab within MaxPopupLifetime of opening the menu switched to it
+			// and then toggled straight back.
+		if (!isStandIn && !closedOnPurpose && Date.now() - connectTime < MaxPopupLifetime) {
 				// this was a double-press of alt-Q, so toggle the tabs
 			toggleRecentTabs();
 		}
