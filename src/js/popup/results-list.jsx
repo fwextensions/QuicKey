@@ -3,6 +3,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { IsFirefox, ResultsListRowHeight } from "@/background/constants";
 import log from "@/background/persistent-log";
 import createPointerTracker from "./pointer-tracker";
+import isRowVisible from "./is-row-visible";
 
 
 	// in FF, the scrollbar appears inside the right edge of the scrolling
@@ -121,7 +122,18 @@ export default forwardRef(function ResultsList(
 		// keep the selected row scrolled into view, which react-virtualized
 		// used to handle via its scrollToIndex prop
 	useEffect(() => {
+		const element = scrollElementRef.current;
+
 		if (selectedIndex >= 0 && selectedIndex < itemCount) {
+			if (element && isRowVisible(selectedIndex, element)) {
+					// scrollToIndex() writes scrollTop even when the row is
+					// already in view, and on a fractional scale factor Chrome
+					// rounds each write to a device pixel, so selecting a
+					// visible row by hovering or arrowing would nudge the list
+					// by a px or two.  leave it alone.
+				return;
+			}
+
 				// log any scroll this selection change asks for, since a row
 				// that's already visible shouldn't move the list at all
 			const from = virtualizer.scrollOffset;
