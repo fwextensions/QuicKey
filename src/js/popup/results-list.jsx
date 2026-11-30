@@ -2,6 +2,7 @@ import React, { forwardRef, useEffect, useImperativeHandle, useRef } from "react
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { IsFirefox, ResultsListRowHeight } from "@/background/constants";
 import log from "@/background/persistent-log";
+import createPointerTracker from "./pointer-tracker";
 
 
 	// in FF, the scrollbar appears inside the right edge of the scrolling
@@ -56,6 +57,9 @@ export default forwardRef(function ResultsList(
 	const scrollElementRef = useRef(null);
 	const hoverSelectEnabled = useRef(false);
 	const renderTimer = useRef(null);
+	const pointer = useRef(null);
+
+	pointer.current ??= createPointerTracker();
 	const virtualizer = useVirtualizer({
 		count: itemCount,
 		getScrollElement: () => scrollElementRef.current,
@@ -73,9 +77,17 @@ export default forwardRef(function ResultsList(
 
 
 	const handleItemHovered = (
-		index) =>
+		index,
+		event) =>
 	{
-		if (hoverSelectEnabled.current && index !== selectedIndex) {
+			// check this on every event, even while hover-select is off, so
+			// the tracker always knows where the pointer last was
+		const pointerMoved = pointer.current.hasMoved(event);
+
+			// only a pointer that actually moved selects the row under it.
+			// the browser also sends a mousemove when the row under a still
+			// pointer changes, or the window comes forward under it.
+		if (pointerMoved && hoverSelectEnabled.current && index !== selectedIndex) {
 				// pass true so the app treats a mouse selection like one
 				// made by the MRU key, so that the user can press the menu
 				// shortcut, highlight a tab with the mouse, and then
@@ -90,6 +102,10 @@ export default forwardRef(function ResultsList(
 		// under the mouse as the list renders
 	useEffect(() => {
 		disableHoverSelect();
+
+			// the pointer may have moved while the popup was hidden, so the
+			// next mousemove only says where it is now
+		pointer.current.reset();
 
 		if (visible) {
 			renderTimer.current = setTimeout(() => {
