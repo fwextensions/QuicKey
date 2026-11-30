@@ -1,6 +1,9 @@
 	// this triggers warnings about having to add a listener for error on the
 	// initial evaluation of the worker script, but it still seems to work
 import "@/lib/error-handler";
+	// keep this second, so that everything below waits on it.  it does
+	// nothing unless a dev build asks for a slow start.
+import "@/background/debug-start-delay";
 import popupWindow from "@/background/popup-window";
 import toolbarIcon from "@/background/toolbar-icon";
 import recentTabs from "@/background/recent-tabs";
