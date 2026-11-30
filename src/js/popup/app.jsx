@@ -6,6 +6,7 @@ import MessageItem from "./message-item";
 import Banner from "./banner";
 import OptionsButton from "./options-button";
 import { connectPopupWindow } from "./popup-window";
+import switchToTab from "./switch-to-tab";
 import scoreItems from "./score/score-items";
 import initTabs from "./data/init-tabs";
 import getBookmarks from "./data/get-bookmarks";
@@ -764,6 +765,23 @@ export default class App extends React.Component {
 	}
 
 
+		// a menu that closes within MaxPopupLifetime of opening looks like a
+		// double-press of its shortcut to the background, which then toggles to
+		// the previous tab.  so say when it's about to close because the user
+		// picked something, or a quick pick would switch to that tab and then
+		// straight back.  the port is dead if the worker has restarted since
+		// the menu opened, and posting to it throws.  there's nothing to tell
+		// in that case, since the new worker never saw the menu open.
+	tellBackgroundItemPicked()
+	{
+		if (!this.props.isPopup && this.port) {
+			try {
+				this.port.postMessage("pickedItem");
+			} catch (error) {}
+		}
+	}
+
+
 	async focusTab (
 		tab,
 		unsuspend,
@@ -797,12 +815,12 @@ export default class App extends React.Component {
 				// focusing the tab's window blurs the popup, which closes it
 			this.pendingCloseReason = "select";
 
-				// bring the tab's window forward *before* focusing the tab, since
-				// activating the window can sometimes put keyboard focus on the
-				// very first tab button on macOS 10.14 (could never repro on
-				// 10.12).  then focus the tab, which should fix any focus issues.
-			return chrome.windows.update(tab.windowId, { focused: true })
-				.then(() => chrome.tabs.update(tab.id, { active: true, ...options }))
+				// the menu can't wait for one call before making the next, since
+				// it may be gone by then.  see switchToTab().  for the same
+				// reason, this has to be said before the calls are made.
+			this.tellBackgroundItemPicked();
+
+			return switchToTab(tab, options, !this.props.isPopup)
 				.then((focusedTab) => {
 					this.executeAddTab();
 
@@ -1157,6 +1175,9 @@ export default class App extends React.Component {
 		}
 
 		if (!this.props.isPopup) {
+				// whatever the user did to get here, it wasn't a double-press
+			this.tellBackgroundItemPicked();
+
 				// we seem to have to close the window in a timeout so that
 				// the hover state of the browser action button gets cleared
 			setTimeout(window.close, 0);

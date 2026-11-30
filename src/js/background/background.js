@@ -1,6 +1,9 @@
 	// this triggers warnings about having to add a listener for error on the
 	// initial evaluation of the worker script, but it still seems to work
 import "@/lib/error-handler";
+	// keep this second, so that everything below waits on it.  it does
+	// nothing unless a dev build asks for a slow start.
+import "@/background/debug-start-delay";
 import popupWindow from "@/background/popup-window";
 import toolbarIcon from "@/background/toolbar-icon";
 import recentTabs from "@/background/recent-tabs";
@@ -149,11 +152,15 @@ chrome.runtime.onConnect.addListener(port => {
 	}
 //console.log("---- background: onConnect", port?.name);
 
-	const connectTime = Date.now();
+		// if sw.js is replaying a connect that arrived while this worker was
+		// still starting, use when it arrived.  the time of the replay would
+		// make a menu that had been open through a slow start look like it had
+		// only just opened, and closing it would be taken for a double-press.
+	const connectTime = globalThis.replayedEventTime ?? Date.now();
 		// the port this worker made for itself at startup, below, rather than
 		// one a page opened in init.js
 	const isStandIn = port.isStandIn === true;
-	let closedByEsc = false;
+	let closedOnPurpose = false;
 
 DEBUG && console.log("== onConnect", port.name, state.startingUp);
 
@@ -172,7 +179,9 @@ DEBUG && console.log("== onConnect", port.name, state.startingUp);
 // TODO: this only needs to be done for the menu case
 	port.onMessage.addListener(message => {
 //console.log("---- background: onMessage", port.name, message);
-		closedByEsc = (message == "closedByEsc");
+			// the page says when it's closing because of something the user
+			// did in it, either pressing esc or picking an item
+		closedOnPurpose = (message == "closedByEsc" || message == "pickedItem");
 	});
 
 	port.onDisconnect.addListener(port => {
@@ -191,7 +200,10 @@ DEBUG && console.log("== onConnect", port.name, state.startingUp);
 			// starts, not when the user opens anything.  it drops right away if
 			// the popup page was already closing, such as after a hide behavior
 			// change, which woke the worker and then switched to the previous tab.
-		if (!isStandIn && !closedByEsc && Date.now() - connectTime < MaxPopupLifetime) {
+			// nor can a menu that said it was closing: without that, picking a
+			// tab within MaxPopupLifetime of opening the menu switched to it
+			// and then toggled straight back.
+		if (!isStandIn && !closedOnPurpose && Date.now() - connectTime < MaxPopupLifetime) {
 				// this was a double-press of alt-Q, so toggle the tabs
 			toggleRecentTabs();
 		}

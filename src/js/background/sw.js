@@ -67,6 +67,31 @@ const isExpired = ([eventName, , time], cutoff) =>
 	// see enableCommands() in commandHandlers.js.
 const DetachedEventNames = new Set(["commands.onCommand"]);
 
+	// ports that connected and then closed again while their onConnect was
+	// still in the cache.  that's the toolbar menu being opened and closed, by
+	// a pick or a second press of its shortcut, before a slow worker start has
+	// finished.  such a port must not be replayed:
+	//
+	//   - reading onMessage or onDisconnect on it throws "Extension context
+	//     invalidated", so every handler fails partway through.
+	//   - by then commandHandlers.js has removed the onCommand listener for a
+	//     menu that isn't open, so any shortcuts cached after it are replayed
+	//     to nobody, a few ms before taking control adds the listener back.
+	//   - and background.js has stored the port as the open menu, with nothing
+	//     to ever clear it, so the shortcuts that step through the recents are
+	//     sent to a dead port until the menu is next opened and closed.
+const closedPorts = new WeakSet();
+
+function watchForClose(
+	port)
+{
+	try {
+		port.onDisconnect.addListener(() => closedPorts.add(port));
+	} catch (error) {
+			// the placeholder listener must never throw
+	}
+}
+
 function cacheEvents(
 	eventNames)
 {
@@ -84,6 +109,10 @@ function cacheEvents(
 
 				cache = cache.filter((event) => !isExpired(event, cutoff));
 				cache.push([eventName, eventArgs, Date.now()]);
+
+				if (eventName === "runtime.onConnect") {
+					watchForClose(eventArgs[0]);
+				}
 
 				if (cache.length > MaxCachedEvents) {
 					cache = cache.slice(-MaxCachedEvents);
@@ -139,9 +168,24 @@ function cacheEvents(
 				continue;
 			}
 
+			if (eventName === "runtime.onConnect" && closedPorts.has(eventArgs[0])) {
+				log("sw dropping closed port:", eventArgs[0].name, "opened", Date.now() - time, "ms ago");
+				continue;
+			}
+
 			globalThis.DEBUG && console.log("◆ dispatching", eventName, eventArgs);
 			LoggedEvents.has(eventName) && log("◆ sw dispatching:", eventName);
-			getEvent(eventName).dispatch(...eventArgs);
+
+				// the handlers run inside dispatch(), so they can read this to
+				// find out when the event really happened, rather than taking
+				// the time of the replay
+			globalThis.replayedEventTime = time;
+
+			try {
+				getEvent(eventName).dispatch(...eventArgs);
+			} finally {
+				globalThis.replayedEventTime = undefined;
+			}
 		}
 	}
 }
