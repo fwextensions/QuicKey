@@ -95,4 +95,32 @@ describe("a menu that closes soon after opening", () => {
 
 		expect(toggleRecentTabs).not.toHaveBeenCalled();
 	});
+
+		// sw.js caches a connect that arrives while the worker is starting, and
+		// replays it once the worker has loaded, saying when it really arrived
+	it("counts from when the menu opened, not from when a slow worker start replayed it", () => {
+		globalThis.replayedEventTime = Date.now() - 1500;
+
+		const port = openPort("menu");
+
+		globalThis.replayedEventTime = undefined;
+		vi.advanceTimersByTime(MaxPopupLifetime - 50);
+		port.onDisconnect.dispatch(port);
+
+		expect(toggleRecentTabs).not.toHaveBeenCalled();
+	});
+
+	it("still toggles for a replayed menu that closes soon after it really opened", () => {
+		globalThis.replayedEventTime = Date.now() - 100;
+
+		const port = openPort("menu");
+
+		globalThis.replayedEventTime = undefined;
+		vi.advanceTimersByTime(200);
+		port.onDisconnect.dispatch(port);
+
+			// each test's import of background.js adds another listener to the
+			// same fake event, so don't count the calls
+		expect(toggleRecentTabs).toHaveBeenCalled();
+	});
 });

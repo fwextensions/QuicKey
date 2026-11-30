@@ -152,7 +152,11 @@ chrome.runtime.onConnect.addListener(port => {
 	}
 //console.log("---- background: onConnect", port?.name);
 
-	const connectTime = Date.now();
+		// if sw.js is replaying a connect that arrived while this worker was
+		// still starting, use when it arrived.  the time of the replay would
+		// make a menu that had been open through a slow start look like it had
+		// only just opened, and closing it would be taken for a double-press.
+	const connectTime = globalThis.replayedEventTime ?? Date.now();
 		// the port this worker made for itself at startup, below, rather than
 		// one a page opened in init.js
 	const isStandIn = port.isStandIn === true;
