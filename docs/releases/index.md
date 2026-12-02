@@ -8,6 +8,17 @@ comments: true
 # Release history
 
 
+## 2.5.2 - 2026-12-02
+
+### Fixed
+
+* On macOS, picking a tab in the toolbar menu could close the menu without switching to that tab.
+* On macOS, picking a tab very soon after opening the toolbar menu could switch to it and then straight back to the previous one.
+* On macOS, moving through recent tabs could get stuck if the mouse pointer was over the popup window.
+* Opening and closing the toolbar menu right after the extension had been idle could make it ignore other shortcuts.
+* The results list could shift by a pixel or two when moving the mouse over it, on screens with fractional scaling.
+
+
 ## 2.5.1 - 2026-11-18
 
 ### Fixed
