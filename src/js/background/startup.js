@@ -58,11 +58,18 @@ export default function handleStartup({
 						? "browser-startup"
 						: "wakeup");
 
-			if (startType !== "wakeup" || Math.random() < WakeupSampleRate) {
+				// an unpacked build reports every wake-up, like every other
+				// event, which helps when debugging slow wake-ups
+			const sampleWakeup = startType == "wakeup" && tracker.sampled !== false;
+
+			if (!sampleWakeup || Math.random() < WakeupSampleRate) {
 					// include the type, so a count of these can be scaled
-					// back up by the sample rate
+					// back up by the sample rate.  the tracker folds
+					// sample_rate into the weight PostHog gets.
 				tracker.timing("loading", "background-loaded", performance.now(),
-					{ start_type: startType });
+					sampleWakeup
+						? { start_type: startType, sample_rate: WakeupSampleRate }
+						: { start_type: startType });
 			}
 DEBUG && console.log("%c%s", "background: darkgreen; color: white;", "====== startup done ======", performance.now());
 		})

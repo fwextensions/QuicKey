@@ -67,6 +67,70 @@ const isExpired = ([eventName, , time], cutoff) =>
 	// see enableCommands() in commandHandlers.js.
 const DetachedEventNames = new Set(["commands.onCommand"]);
 
+	// ports that connected and then closed again while their onConnect was
+	// still in the cache.  that's the toolbar menu being opened and closed, by
+	// a pick or a second press of its shortcut, before a slow worker start has
+	// finished.  such a port must not be replayed:
+	//
+	//   - reading onMessage or onDisconnect on it throws "Extension context
+	//     invalidated", so every handler fails partway through.
+	//   - by then commandHandlers.js has removed the onCommand listener for a
+	//     menu that isn't open, so any shortcuts cached after it are replayed
+	//     to nobody, a few ms before taking control adds the listener back.
+	//   - and background.js has stored the port as the open menu, with nothing
+	//     to ever clear it, so the shortcuts that step through the recents are
+	//     sent to a dead port until the menu is next opened and closed.
+const closedPorts = new WeakSet();
+
+	// what each cached port has posted so far.  a page posts as soon as it has
+	// connected, and Chrome doesn't hold a message for a listener that's added
+	// later, so anything posted before background.js got to the port's
+	// onConnect was lost.  that included the key the toolbar menu's page
+	// reports when its shortcut is pressed a second time: a double-press that
+	// started the worker could only be judged by how long the port stayed
+	// open, and one that kept it open 465 ms didn't toggle.  the messages are
+	// handed to the port's real listeners right after its connect is replayed.
+	// a port never has more than a handful this early, but a page that's stuck
+	// in a loop shouldn't be able to fill the worker's memory while it starts.
+const MaxCachedPortMessages = 50;
+const cachedPortMessages = new Map();
+
+function watchPort(
+	port)
+{
+	try {
+		const messages = [];
+		const keep = (message) => {
+			if (messages.length < MaxCachedPortMessages) {
+				messages.push(message);
+			}
+		};
+
+		port.onDisconnect.addListener(() => closedPorts.add(port));
+		port.onMessage.addListener(keep);
+		cachedPortMessages.set(port, { messages, keep });
+	} catch (error) {
+			// the placeholder listener must never throw
+	}
+}
+
+	// stop keeping a port's messages, and return the ones it posted
+function takePortMessages(
+	port)
+{
+	const { messages = [], keep } = cachedPortMessages.get(port) || {};
+
+	cachedPortMessages.delete(port);
+
+	try {
+		keep && port.onMessage.removeListener(keep);
+	} catch (error) {
+			// a port that has closed throws when it's touched
+	}
+
+	return messages;
+}
+
 function cacheEvents(
 	eventNames)
 {
@@ -84,6 +148,10 @@ function cacheEvents(
 
 				cache = cache.filter((event) => !isExpired(event, cutoff));
 				cache.push([eventName, eventArgs, Date.now()]);
+
+				if (eventName === "runtime.onConnect") {
+					watchPort(eventArgs[0]);
+				}
 
 				if (cache.length > MaxCachedEvents) {
 					cache = cache.slice(-MaxCachedEvents);
@@ -116,6 +184,19 @@ function cacheEvents(
 			// causing the shortcuts, tab events and onStartup to all go dead.
 		cache = null;
 
+			// only the ports replayed below still need their messages.  the
+			// rest are closed, were dropped from the cache as too old, or
+			// have nothing to be replayed to.
+		const replayedPorts = new Set(!loaded ? [] : events
+			.filter(([eventName]) => eventName === "runtime.onConnect")
+			.map(([, [port]]) => port));
+
+		for (const port of [...cachedPortMessages.keys()]) {
+			if (!replayedPorts.has(port)) {
+				takePortMessages(port);
+			}
+		}
+
 		if (!loaded) {
 				// there are no real handlers to replay to.  keeping every
 				// placeholder, including onCommand's, means the next event
@@ -134,14 +215,40 @@ function cacheEvents(
 		for (const event of events) {
 			const [eventName, eventArgs, time] = event;
 
+			const portMessages = eventName === "runtime.onConnect"
+				? takePortMessages(eventArgs[0])
+				: [];
+
 			if (isExpired(event, cutoff)) {
 				log("sw dropping stale event:", eventName, Date.now() - time, "ms old");
 				continue;
 			}
 
+			if (eventName === "runtime.onConnect" && closedPorts.has(eventArgs[0])) {
+				log("sw dropping closed port:", eventArgs[0].name, "opened", Date.now() - time, "ms ago");
+				continue;
+			}
+
 			globalThis.DEBUG && console.log("◆ dispatching", eventName, eventArgs);
 			LoggedEvents.has(eventName) && log("◆ sw dispatching:", eventName);
-			getEvent(eventName).dispatch(...eventArgs);
+
+				// the handlers run inside dispatch(), so they can read this to
+				// find out when the event really happened, rather than taking
+				// the time of the replay
+			globalThis.replayedEventTime = time;
+
+			try {
+				getEvent(eventName).dispatch(...eventArgs);
+
+					// the port's onConnect handlers have added their listeners
+					// now, so give them what the page has posted since it
+					// connected, in order
+				for (const message of portMessages) {
+					eventArgs[0].onMessage.dispatch(message, eventArgs[0]);
+				}
+			} finally {
+				globalThis.replayedEventTime = undefined;
+			}
 		}
 	}
 }

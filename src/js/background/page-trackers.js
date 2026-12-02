@@ -1,5 +1,7 @@
 import Tracker from "./tracker";
 import { IsEdge } from "./constants";
+import { getBrowserInfo } from "@/lib/browser-info";
+import { getInstallDate, getInstallWeek } from "@/lib/install-tenure";
 
 
 const GA4ID = IsEdge
@@ -20,7 +22,18 @@ const ClientIDKey = "clientID";
 	// this is a workaround so that createTracker() doesn't have to be async.
 const createTracker = await (async () => {
 	const { version, installType } = await chrome.management.getSelf();
-	let { [ClientIDKey]: client_id } = await chrome.storage.local.get(ClientIDKey);
+	const browserInfo = await getBrowserInfo();
+	let { [ClientIDKey]: client_id, data } = await chrome.storage.local.get([ClientIDKey, "data"]);
+		// installTime has been in the stored data since storage v4.  on a
+		// fresh install, this can run before the default data is written,
+		// so fall back to now, which is within moments of what gets stored.
+	const installTime = typeof data?.installTime == "number" && data.installTime > 0
+		? data.installTime
+		: Date.now();
+	const installProperties = {
+		install_date: getInstallDate(installTime),
+		install_week: getInstallWeek(installTime)
+	};
 
 	if (!client_id) {
 			// create a default client ID and then save it to storage
@@ -30,7 +43,19 @@ const createTracker = await (async () => {
 
 	return (name) => new Tracker({
 		id: GA4ID,
-		posthog: PostHogSettings,
+		posthog: {
+			...PostHogSettings,
+				// GA already splits Chrome from Edge with separate IDs, but
+				// PostHog gets both under one key, and neither one could tell
+				// a fork like Brave or Vivaldi from Chrome.  the install date
+				// and week let PostHog break retention and churn down by how
+				// long someone has had QuicKey.  they're event properties, not
+				// $set_once, because events are sent without person profiles.
+			superProperties: {
+				...browserInfo,
+				...installProperties
+			}
+		},
 		name,
 		settings: {
 			client_id,

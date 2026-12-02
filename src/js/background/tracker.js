@@ -8,6 +8,21 @@ import { createExceptionList, scrubURLs } from "@/lib/exception-list";
 const PostHogEventNames = {
 	exception: "$exception"
 };
+	// PostHog bills every event past 1M a month, and these per-use events
+	// were 80% of 2.5.1's volume, from a heavy tail of installs that toggle
+	// thousands of times a week.  so PostHog gets a random sample of each one,
+	// while GA still gets them all.  a rate can be a function of the event's
+	// params.  sampled events carry sample_rate and a weight of 1 / sample_rate,
+	// so summing weight instead of counting events gives the real total, even
+	// across releases that used different rates.
+const PostHogSampleRates = {
+	"toggle-shortcut": 0.1,
+	"popup-session": 0.1,
+	"focus-mru": 0.1,
+		// routine wake-ups are already sampled at 1% before reaching here, so
+		// this makes PostHog's rate 0.1%.  other start types are rare.
+	"background-loaded": ({ start_type }) => start_type == "wakeup" ? 0.1 : 1
+};
 const PathPattern = /chrome-extension:\/\/[^\n]+\//g;
 const MaxStackLength = 2000;
 	// conditions in the browser rather than bugs in QuicKey: the user's disk is
@@ -60,12 +75,19 @@ export default class Tracker {
 			...posthog,
 			distinctID: mergedSettings.client_id,
 			superProperties: {
+					// properties only PostHog gets, like the browser name, so
+					// they don't show up in GA as unregistered parameters
+				...posthog.superProperties,
 				...persistentEventParameters,
 					// PostHog's web analytics UI keys off $current_url
 				$current_url: persistentEventParameters.page_location
 			}
 		});
 		this.enabled = enabled;
+			// unpacked builds send every event, so local changes can be
+			// debugged from PostHog.  there are few enough of them not to
+			// matter to the bill.
+		this.sampled = persistentEventParameters.installType != "development";
 	}
 
 	enable()
@@ -78,15 +100,38 @@ export default class Tracker {
 		this.enabled = false;
 	}
 
+		// a caller that has already sampled an event passes the rate it used
+		// as params.sample_rate, which is folded into PostHog's weight.  GA
+		// doesn't get it, so its params stay what they were before sampling.
 	send(
 		event,
 		params,
 		posthogParams = params)
 	{
-		if (this.enabled) {
-			this.ga4.trackEvent(event, params);
-			this.posthog.capture(PostHogEventNames[event] ?? event, posthogParams);
+		if (!this.enabled) {
+			return;
 		}
+
+		const { sample_rate: priorRate = 1, ...gaParams } = params ?? {};
+
+		this.ga4.trackEvent(event, params && gaParams);
+
+		const { sample_rate: _, ...capturedParams } = posthogParams ?? {};
+		const rate = this.sampled ? PostHogSampleRates[event] : 1;
+		const localRate = (typeof rate == "function" ? rate(capturedParams) : rate) ?? 1;
+
+		if (localRate < 1 && Math.random() >= localRate) {
+			return;
+		}
+
+		const weight = Math.round(1 / (priorRate * localRate));
+
+		if (weight > 1) {
+			capturedParams.sample_rate = 1 / weight;
+			capturedParams.weight = weight;
+		}
+
+		this.posthog.capture(PostHogEventNames[event] ?? event, capturedParams);
 	}
 
 	set(

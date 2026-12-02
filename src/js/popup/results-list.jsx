@@ -1,6 +1,9 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { IsFirefox, ResultsListRowHeight } from "@/background/constants";
+import log from "@/background/persistent-log";
+import createPointerTracker from "./pointer-tracker";
+import isRowVisible from "./is-row-visible";
 
 
 	// in FF, the scrollbar appears inside the right edge of the scrolling
@@ -55,6 +58,9 @@ export default forwardRef(function ResultsList(
 	const scrollElementRef = useRef(null);
 	const hoverSelectEnabled = useRef(false);
 	const renderTimer = useRef(null);
+	const pointer = useRef(null);
+
+	pointer.current ??= createPointerTracker();
 	const virtualizer = useVirtualizer({
 		count: itemCount,
 		getScrollElement: () => scrollElementRef.current,
@@ -72,9 +78,17 @@ export default forwardRef(function ResultsList(
 
 
 	const handleItemHovered = (
-		index) =>
+		index,
+		event) =>
 	{
-		if (hoverSelectEnabled.current && index !== selectedIndex) {
+			// check this on every event, even while hover-select is off, so
+			// the tracker always knows where the pointer last was
+		const pointerMoved = pointer.current.hasMoved(event);
+
+			// only a pointer that actually moved selects the row under it.
+			// the browser also sends a mousemove when the row under a still
+			// pointer changes, or the window comes forward under it.
+		if (pointerMoved && hoverSelectEnabled.current && index !== selectedIndex) {
 				// pass true so the app treats a mouse selection like one
 				// made by the MRU key, so that the user can press the menu
 				// shortcut, highlight a tab with the mouse, and then
@@ -90,6 +104,10 @@ export default forwardRef(function ResultsList(
 	useEffect(() => {
 		disableHoverSelect();
 
+			// the pointer may have moved while the popup was hidden, so the
+			// next mousemove only says where it is now
+		pointer.current.reset();
+
 		if (visible) {
 			renderTimer.current = setTimeout(() => {
 				hoverSelectEnabled.current = true;
@@ -104,10 +122,102 @@ export default forwardRef(function ResultsList(
 		// keep the selected row scrolled into view, which react-virtualized
 		// used to handle via its scrollToIndex prop
 	useEffect(() => {
+		const element = scrollElementRef.current;
+
 		if (selectedIndex >= 0 && selectedIndex < itemCount) {
+			if (element && isRowVisible(selectedIndex, element)) {
+					// scrollToIndex() writes scrollTop even when the row is
+					// already in view, and on a fractional scale factor Chrome
+					// rounds each write to a device pixel, so selecting a
+					// visible row by hovering or arrowing would nudge the list
+					// by a px or two.  leave it alone.
+				return;
+			}
+
+				// log any scroll this selection change asks for, since a row
+				// that's already visible shouldn't move the list at all
+			const from = virtualizer.scrollOffset;
+			const [to] = virtualizer.getOffsetForIndex(selectedIndex) ?? [];
+
+			if (to !== undefined && to !== from) {
+				log("results list scrollToIndex",
+					"index:", selectedIndex,
+					"from:", from,
+					"to:", to,
+					"size:", virtualizer.getSize(),
+					"clientHeight:", scrollElementRef.current?.clientHeight,
+					"height:", height,
+					"dpr:", devicePixelRatio);
+			}
+
 			virtualizer.scrollToIndex(selectedIndex);
 		}
 	}, [selectedIndex, itemCount]);
+
+
+		// the list's rows are 45px, and keyboard navigation scrolls by whole
+		// rows, so an offset a px or two off a row boundary is the shift we're
+		// chasing.  log those, but not every offset a wheel scroll passes through.
+	useEffect(() => {
+		const element = scrollElementRef.current;
+
+		if (!element) {
+			return;
+		}
+
+		const handleScroll = () => {
+			const {scrollTop} = element;
+			const remainder = scrollTop % ResultsListRowHeight;
+			const offGrid = Math.min(remainder, ResultsListRowHeight - remainder);
+
+			if (offGrid > 0 && offGrid <= 3) {
+				log("results list off-grid scroll",
+					"scrollTop:", scrollTop,
+					"clientHeight:", element.clientHeight,
+					"size:", virtualizer.getSize(),
+					"dpr:", devicePixelRatio);
+			}
+		};
+
+		element.addEventListener("scroll", handleScroll);
+
+		return () => element.removeEventListener("scroll", handleScroll);
+	}, []);
+
+
+		// after each render, record where the list sits in the window, so a
+		// shift caused by something above it changing height shows up too.
+		// deduped, since this runs on every keystroke and arrow press.
+	const lastLayout = useRef("");
+
+	useEffect(() => {
+		const element = scrollElementRef.current;
+
+		if (!element || !visible) {
+			return;
+		}
+
+		const frame = requestAnimationFrame(() => {
+			const {top} = element.getBoundingClientRect();
+				// use only the part of scrollTop that's off a row boundary, so
+				// scrolling a row at a time with the arrow keys doesn't log
+			const layout = [top, element.scrollTop % ResultsListRowHeight,
+				element.clientHeight, height, devicePixelRatio].join();
+
+			if (layout !== lastLayout.current) {
+				lastLayout.current = layout;
+				log("results list layout",
+					"top:", top,
+					"scrollTop:", element.scrollTop,
+					"clientHeight:", element.clientHeight,
+					"height:", height,
+					"dpr:", devicePixelRatio,
+					"selected:", selectedIndex);
+			}
+		});
+
+		return () => cancelAnimationFrame(frame);
+	});
 
 
 	useImperativeHandle(ref, () => ({

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 	// what reaches GA from tracker.exception().  the description is the only
 	// thing distinguishing one report from another there, and GA buckets
@@ -121,5 +121,122 @@ describe("tracker.exception() scrubbing", () => {
 		expect(sentDescriptions()).toEqual([
 			"Caught unhandled promise rejection:\nError: No window for <https url>"
 		]);
+	});
+});
+
+
+describe("PostHog sampling", () => {
+	let capture;
+	let SampledTracker;
+
+	beforeEach(async () => {
+		vi.resetModules();
+		capture = vi.fn();
+		vi.doMock("@/lib/posthog", () => ({
+			createPostHogClient: () => ({ capture, register: vi.fn() })
+		}));
+		SampledTracker = (await import("@/background/tracker")).default;
+		tracker = new SampledTracker({ id: "G-TEST" });
+	});
+
+	afterEach(() => {
+		vi.doUnmock("@/lib/posthog");
+		vi.restoreAllMocks();
+	});
+
+	it("sends a sampled-in per-use event to PostHog with its weight", () => {
+		vi.spyOn(Math, "random").mockReturnValue(0.05);
+		tracker.event("recents", "toggle-shortcut");
+
+		expect(capture).toHaveBeenCalledWith("toggle-shortcut",
+			{ event_category: "recents", sample_rate: 0.1, weight: 10 });
+	});
+
+		// GA still gets every event, so the two can be compared
+	it("drops a sampled-out event from PostHog but still sends it to GA", () => {
+		vi.spyOn(Math, "random").mockReturnValue(0.5);
+		tracker.event("popup-session", { ms: 300, reason: "blur" });
+
+		expect(capture).not.toHaveBeenCalled();
+		expect(ga4.trackEvent).toHaveBeenCalledWith("popup-session", { ms: 300, reason: "blur" });
+	});
+
+	it("doesn't sample other events", () => {
+		vi.spyOn(Math, "random").mockReturnValue(0.99);
+		tracker.event("recents", "toggle");
+
+		expect(capture).toHaveBeenCalledWith("toggle", { event_category: "recents" });
+	});
+
+		// startup.js has already kept 1% of wake-ups, and PostHog keeps a
+		// tenth of those.  GA doesn't get the rate, so its params are unchanged.
+	it("folds a rate the caller already sampled at into the weight", () => {
+		vi.spyOn(Math, "random").mockReturnValue(0.05);
+		tracker.timing("loading", "background-loaded", 41.2,
+			{ start_type: "wakeup", sample_rate: 0.01 });
+
+		expect(capture).toHaveBeenCalledWith("background-loaded", {
+			start_type: "wakeup", event_category: "loading", ms: 41,
+			sample_rate: 0.001, weight: 1000
+		});
+		expect(ga4.trackEvent).toHaveBeenCalledWith("background-loaded",
+			{ start_type: "wakeup", event_category: "loading", ms: 41 });
+	});
+
+	it("doesn't sample events from an unpacked build", () => {
+		const devTracker = new SampledTracker({
+			id: "G-TEST",
+			settings: { persistentEventParameters: { installType: "development" } }
+		});
+
+		vi.spyOn(Math, "random").mockReturnValue(0.99);
+		devTracker.event("recents", "toggle-shortcut");
+		devTracker.timing("loading", "background-loaded", 41, { start_type: "wakeup" });
+
+		expect(capture).toHaveBeenCalledWith("toggle-shortcut", { event_category: "recents" });
+		expect(capture).toHaveBeenCalledWith("background-loaded",
+			{ start_type: "wakeup", event_category: "loading", ms: 41 });
+	});
+
+	it("doesn't sample a browser-startup load", () => {
+		vi.spyOn(Math, "random").mockReturnValue(0.99);
+		tracker.timing("loading", "background-loaded", 900, { start_type: "browser-startup" });
+
+		expect(capture).toHaveBeenCalledWith("background-loaded",
+			{ start_type: "browser-startup", event_category: "loading", ms: 900 });
+	});
+});
+
+
+describe("PostHog-only super properties", () => {
+	it("sends posthog.superProperties to PostHog but not to GA", async () => {
+		vi.resetModules();
+
+		const createPostHogClient = vi.fn(() => ({ capture: vi.fn(), register: vi.fn() }));
+
+		vi.doMock("@/lib/posthog", () => ({ createPostHogClient }));
+
+		const FreshTracker = (await import("@/background/tracker")).default;
+
+		new FreshTracker({
+			id: "G-TEST",
+			posthog: {
+				apiKey: "phc_test",
+				superProperties: { $browser: "Brave", $browser_version: 131 }
+			},
+			settings: {
+				persistentEventParameters: { page_location: "/background.html", version: "2.5.1" }
+			}
+		});
+
+		expect(createPostHogClient.mock.calls[0][0].superProperties).toEqual({
+			$browser: "Brave",
+			$browser_version: 131,
+			page_location: "/background.html",
+			version: "2.5.1",
+			$current_url: "/background.html"
+		});
+
+		vi.doUnmock("@/lib/posthog");
 	});
 });
