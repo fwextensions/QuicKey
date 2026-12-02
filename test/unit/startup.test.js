@@ -153,6 +153,18 @@ describe("startup", () => {
 
 		expect(skipped.deps.tracker.timing).not.toHaveBeenCalled();
 		expect(sampled.deps.tracker.timing).toHaveBeenCalledWith("loading", "background-loaded",
+			expect.any(Number), { start_type: "wakeup", sample_rate: 0.01 });
+	});
+
+	it("reports every wake-up from an unpacked build", async () => {
+		const { deps } = makeDeps({ lastUsedVersion: CurrentVersion });
+
+		deps.tracker.sampled = false;
+		vi.spyOn(Math, "random").mockReturnValue(0.99);
+		handleStartup(deps);
+		await flush();
+
+		expect(deps.tracker.timing).toHaveBeenCalledWith("loading", "background-loaded",
 			expect.any(Number), { start_type: "wakeup" });
 	});
 
