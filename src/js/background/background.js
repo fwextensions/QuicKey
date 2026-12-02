@@ -11,6 +11,7 @@ import storage from "@/background/quickey-storage";
 import trackers from "@/background/page-trackers";
 import { isPopupWindow } from "@/background/popup-utils";
 import handleStartup from "@/background/startup";
+import checkMenuPick from "@/background/check-menu-pick";
 import log from "@/background/persistent-log";
 import initEventController from "@/shared/eventController";
 import { toggleRecentTabs } from "@/shared/commandHandlers";
@@ -161,6 +162,14 @@ chrome.runtime.onConnect.addListener(port => {
 		// one a page opened in init.js
 	const isStandIn = port.isStandIn === true;
 	let closedOnPurpose = false;
+		// the window the menu opened over, so a failed pick can say whether it
+		// was of a tab in another window.  kept as a promise, since a quick
+		// pick can arrive before it resolves.
+	const menuWindowID = port.name == "menu"
+		? chrome.windows.getLastFocused()
+			.then((window) => window?.id ?? null)
+			.catch(() => null)
+		: null;
 
 DEBUG && console.log("== onConnect", port.name, state.startingUp);
 
@@ -180,8 +189,19 @@ DEBUG && console.log("== onConnect", port.name, state.startingUp);
 	port.onMessage.addListener(message => {
 //console.log("---- background: onMessage", port.name, message);
 			// the page says when it's closing because of something the user
-			// did in it, either pressing esc or picking an item
-		closedOnPurpose = (message == "closedByEsc" || message == "pickedItem");
+			// did in it, either pressing esc or picking an item.  a pick of a
+			// tab comes as an object with its ID.
+		const name = message?.message ?? message;
+
+		closedOnPurpose = (name == "closedByEsc" || name == "pickedItem");
+
+		if (port.name == "menu" && name == "pickedItem" && typeof message?.tabID == "number") {
+				// the menu can't see whether its pick worked, since its page
+				// may be destroyed before the tab is activated.  start watching
+				// now, before the switch, rather than when the menu has gone.
+			checkMenuPick({ tabID: message.tabID, menuWindowID }, tracker)
+				.catch(error => tracker.exception(error));
+		}
 	});
 
 	port.onDisconnect.addListener(port => {

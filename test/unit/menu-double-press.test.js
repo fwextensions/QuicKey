@@ -18,6 +18,9 @@ vi.mock("@/background/popup-window", () => ({
 	default: { isVisible: false, close: vi.fn(), create: vi.fn(), on: vi.fn() },
 }));
 vi.mock("@/background/toolbar-icon", () => ({ default: {} }));
+vi.mock("@/background/check-menu-pick", () => ({
+	default: vi.fn(() => Promise.resolve(null)),
+}));
 
 
 const MaxPopupLifetime = 450;
@@ -65,6 +68,47 @@ describe("a menu that closes soon after opening", () => {
 		port.onDisconnect.dispatch(port);
 
 		expect(toggleRecentTabs).not.toHaveBeenCalled();
+	});
+
+	it("doesn't toggle when it said which tab the user picked", () => {
+		const port = openPort("menu");
+
+		port.onMessage.dispatch({ message: "pickedItem", tabID: 2 });
+		port.onDisconnect.dispatch(port);
+
+		expect(toggleRecentTabs).not.toHaveBeenCalled();
+	});
+
+	it("starts watching for the switch as soon as the menu says what it picked", async () => {
+		const { default: checkMenuPick } = await import("@/background/check-menu-pick");
+		const port = openPort("menu");
+
+		port.onMessage.dispatch({ message: "pickedItem", tabID: 2 });
+
+			// before the menu has gone, since the switch happens while it's
+			// closing.  each test's import of background.js adds another
+			// onConnect listener to the same fake, so don't count the calls.
+		expect(checkMenuPick).toHaveBeenCalledWith(
+			expect.objectContaining({ tabID: 2 }), expect.anything());
+
+		const calls = checkMenuPick.mock.calls.length;
+
+			// closeWindow() follows the tab's ID with a plain pickedItem,
+			// which mustn't start another watch, and nor must the disconnect
+		port.onMessage.dispatch("pickedItem");
+		port.onDisconnect.dispatch(port);
+
+		expect(checkMenuPick).toHaveBeenCalledTimes(calls);
+	});
+
+	it("doesn't check anything when the menu closes without a pick", async () => {
+		const { default: checkMenuPick } = await import("@/background/check-menu-pick");
+		const port = openPort("menu");
+
+		port.onMessage.dispatch("closedByEsc");
+		port.onDisconnect.dispatch(port);
+
+		expect(checkMenuPick).not.toHaveBeenCalled();
 	});
 
 	it("doesn't toggle when it said it was closed by esc", () => {

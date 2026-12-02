@@ -771,12 +771,18 @@ export default class App extends React.Component {
 		// picked something, or a quick pick would switch to that tab and then
 		// straight back.  the port is dead if the worker has restarted since
 		// the menu opened, and posting to it throws.  there's nothing to tell
-		// in that case, since the new worker never saw the menu open.
-	tellBackgroundItemPicked()
+		// in that case, since the new worker never saw the menu open.  when
+		// the pick is a tab, include its ID, so the background can check
+		// afterwards that the switch really happened.  the menu can't, since
+		// its page may be gone by then.
+	tellBackgroundItemPicked(
+		tab)
 	{
 		if (!this.props.isPopup && this.port) {
 			try {
-				this.port.postMessage("pickedItem");
+				this.port.postMessage(typeof tab?.id == "number"
+					? { message: "pickedItem", tabID: tab.id }
+					: "pickedItem");
 			} catch (error) {}
 		}
 	}
@@ -818,7 +824,7 @@ export default class App extends React.Component {
 				// the menu can't wait for one call before making the next, since
 				// it may be gone by then.  see switchToTab().  for the same
 				// reason, this has to be said before the calls are made.
-			this.tellBackgroundItemPicked();
+			this.tellBackgroundItemPicked(tab);
 
 			return switchToTab(tab, options, !this.props.isPopup)
 				.then((focusedTab) => {
