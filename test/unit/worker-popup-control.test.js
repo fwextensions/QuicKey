@@ -76,11 +76,29 @@ function loadContext(
 		const initEventController = (await import("@/shared/eventController")).default;
 		const control = (await import("@/shared/control")).default;
 		const state = (await import("@/shared/state")).default;
+		const recentTabs = (await import("@/background/recent-tabs")).default;
+		const { toggleRecentTabs } = await import("@/shared/commandHandlers");
 		const sendPopupMessage = vi.fn();
 		const sendMessage = initEventController({ sendPopupMessage, ports: {} });
 
-		return { control, state, sendMessage, sendPopupMessage };
+		return { control, state, recentTabs, toggleRecentTabs, sendMessage, sendPopupMessage };
 	});
+}
+
+	// a minimal stand-in for the port the menu connects when it opens.
+	// disconnect() fires the onDisconnect listeners, like the real port
+	// does in every other context when the menu closes.
+function makeMenuPort()
+{
+	const disconnectListeners = new Set();
+
+	return {
+		name: "menu",
+		postMessage: () => {},
+		onMessage: { addListener: () => {} },
+		onDisconnect: { addListener: (fn) => disconnectListeners.add(fn) },
+		disconnect: () => disconnectListeners.forEach((fn) => fn()),
+	};
 }
 
 
@@ -354,22 +372,6 @@ describe("toolbar menu open", () => {
 		});
 	}
 
-		// a minimal stand-in for the port the menu connects when it opens.
-		// disconnect() fires the onDisconnect listeners, like the real port
-		// does in every other context when the menu closes.
-	function makeMenuPort()
-	{
-		const disconnectListeners = new Set();
-
-		return {
-			name: "menu",
-			postMessage: () => {},
-			onMessage: { addListener: () => {} },
-			onDisconnect: { addListener: (fn) => disconnectListeners.add(fn) },
-			disconnect: () => disconnectListeners.forEach((fn) => fn()),
-		};
-	}
-
 	it("the worker ignores commands while the menu is open, and handles them again after it closes", async () => {
 		const worker = await loadContext("/background.html");
 
@@ -494,5 +496,112 @@ describe("toolbar menu open", () => {
 		await flush();
 
 		expect(popupWindow.create).toHaveBeenCalledTimes(1);
+	});
+});
+
+
+	// a second press of the menu's shortcut closes the menu right after it
+	// opened, and background.js takes that for a double-press and toggles to
+	// the previous tab.  only the worker loads background.js, so the worker
+	// toggles even when the popup window's page has control and is the one
+	// getting the tab events.  menu-double-press.test.js covers background.js
+	// deciding to toggle.  these cover the toggle in a worker without control.
+describe("a toggle from a double-press of the menu's shortcut", () => {
+		// the popup page has control, and the menu connecting has started a
+		// new worker, which waits behind the page
+	async function loadWaitingWorker()
+	{
+		const oldWorker = await loadContext("/background.html");
+
+		await flush();
+
+		const popup = await loadContext("/popup.html");
+
+		await flush();
+		oldWorker.destroy();
+		await flush();
+
+		const worker = await loadContext("/background.html");
+
+		await flush();
+
+		expect(popup.modules.control.isHeld()).toBe(true);
+		expect(worker.modules.control.isHeld()).toBe(false);
+
+		return { worker, popup };
+	}
+
+	it("a worker with control goes by the tab events it's had, without asking for the active tab", async () => {
+		const worker = await loadContext("/background.html");
+
+		await flush();
+
+			// say nothing was switched to, so it doesn't wait for an activation
+		const toggle = vi.spyOn(worker.modules.recentTabs, "toggle").mockResolvedValue(false);
+		const query = vi.spyOn(chrome.tabs, "query");
+
+		worker.modules.toggleRecentTabs();
+		await flush();
+
+		expect(toggle).toHaveBeenCalledExactlyOnceWith(false, null);
+		expect(query).not.toHaveBeenCalled();
+	});
+
+		// the tab events go to the popup page, so the worker has no pending
+		// add of the current tab to flush, and the page's can be more than a
+		// second behind
+	it("a worker without control adds the tab that's active now before it switches", async () => {
+		const { worker } = await loadWaitingWorker();
+		const toggle = vi.spyOn(worker.modules.recentTabs, "toggle").mockResolvedValue(false);
+
+		worker.modules.toggleRecentTabs();
+		await flush();
+
+		expect(toggle).toHaveBeenCalledExactlyOnceWith(false, expect.objectContaining({ id: 1 }));
+	});
+
+		// it used to wait a full second for an activation that only the popup
+		// page saw, holding up the next toggle
+	it("a worker without control doesn't wait for the activation, so the next toggle isn't held up", async () => {
+		const { worker } = await loadWaitingWorker();
+		const toggle = vi.spyOn(worker.modules.recentTabs, "toggle").mockResolvedValue(true);
+
+		worker.modules.toggleRecentTabs();
+		await flush();
+		worker.modules.toggleRecentTabs();
+		await flush();
+
+		expect(toggle).toHaveBeenCalledTimes(2);
+	});
+
+	it("a worker without control still toggles if it can't get the active tab", async () => {
+		const { worker } = await loadWaitingWorker();
+		const toggle = vi.spyOn(worker.modules.recentTabs, "toggle").mockResolvedValue(false);
+
+		vi.spyOn(chrome.tabs, "query").mockRejectedValue(new Error("no tabs for you"));
+
+		worker.modules.toggleRecentTabs();
+		await flush();
+
+		expect(toggle).toHaveBeenCalledExactlyOnceWith(false, null);
+	});
+
+		// commandHandlers.js runs in both contexts and briefly did the
+		// toggling itself, in whichever one had control.  but the popup page
+		// could hear the menu's port close 100-200 ms after the worker did,
+		// which put some double-presses over the time limit.
+	it("the menu's port closing doesn't toggle in the popup page, even when it has control", async () => {
+		const { worker, popup } = await loadWaitingWorker();
+		const workerToggle = vi.spyOn(worker.modules.recentTabs, "toggle").mockResolvedValue(false);
+		const popupToggle = vi.spyOn(popup.modules.recentTabs, "toggle").mockResolvedValue(false);
+		const menuPort = makeMenuPort();
+
+		chrome.runtime.onConnect.dispatch(menuPort);
+		menuPort.disconnect();
+		await flush();
+
+		expect(popupToggle).not.toHaveBeenCalled();
+			// nor here, since these contexts don't load background.js
+		expect(workerToggle).not.toHaveBeenCalled();
 	});
 });

@@ -36,6 +36,38 @@ if (gIsMenu) {
 }
 const gInitTime = performance.now();
 
+if (gIsMenu) {
+		// a second press of the menu's shortcut closes the menu, and the
+		// background toggles to the previous tab if it came soon enough after
+		// the first.  Chrome doesn't tell the extension about either press,
+		// but this page sees the second one's keydown if it comes after the
+		// menu has painted.  so tell the background about each key that goes
+		// down with a modifier, which a shortcut always has.
+		// background/double-press.js checks it against the menu's shortcut.
+		// it's done here rather than in main.js so that a key pressed before
+		// the rest of the page has loaded is still reported.
+	window.addEventListener("keydown", ({ type, key, code, repeat, altKey, ctrlKey, shiftKey, metaKey, timeStamp }) => {
+		if (!repeat && (altKey || ctrlKey || metaKey)) {
+			try {
+				gPort.postMessage({
+					message: "menuKey",
+					type,
+					key,
+					code,
+					repeat,
+					altKey,
+					ctrlKey,
+					shiftKey,
+					metaKey,
+						// when the key was pressed, in ms since the page
+						// started, however late this handler got to run
+					time: Math.round(timeStamp)
+				});
+			} catch (error) {}
+		}
+	}, true);
+}
+
 
 let gKeyCache = [];
 let gShortcutCache = [];

@@ -2,11 +2,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { toggleRecentTabs } from "@/shared/commandHandlers";
 
 
-	// the background treats a menu that closes within MaxPopupLifetime of
-	// opening as a double-press of its shortcut, and toggles to the previous
-	// tab.  a tab picked that quickly closed the menu just as fast, so the
-	// background switched to the picked tab and then straight back.  the menu
-	// now says when it's closing because of something the user did in it.
+	// background.js toggles to the previous tab when the popup window or the
+	// toolbar menu is closed by a second press of the shortcut that opened
+	// it.  the worker does that whether or not it has control.  see
+	// double-press.test.js for what counts as a double-press, and
+	// worker-popup-control.test.js for a toggle in a worker without control.
 	//
 	// only the port handling in background.js is under test, so everything
 	// else it starts up is stubbed out.
@@ -21,15 +21,49 @@ vi.mock("@/background/toolbar-icon", () => ({ default: {} }));
 vi.mock("@/background/check-menu-pick", () => ({
 	default: vi.fn(() => Promise.resolve(null)),
 }));
+vi.mock("@/background/get-chrome-shortcuts", () => ({
+	default: vi.fn(() => Promise.resolve([
+		{ id: "010-open-popup-window", baseKey: "q", modifiers: ["alt"] },
+		{ id: "_execute_action", baseKey: "e", modifiers: ["alt"] },
+	])),
+}));
 
 
 const MaxPopupLifetime = 450;
+const MaxPressGap = 500;
+
+
+	// what the menu's page posts when a key goes down with alt held
+function altKeyDown(
+	key,
+	time)
+{
+	return {
+		message: "menuKey",
+		type: "keydown",
+		key,
+		code: `Key${key.toUpperCase()}`,
+		repeat: false,
+		altKey: true,
+		ctrlKey: false,
+		shiftKey: false,
+		metaKey: false,
+		time,
+	};
+}
+
+	// several macrotasks, so the lookup of the menu's shortcut settles
+function flush()
+{
+	return vi.advanceTimersByTimeAsync(0);
+}
 
 
 function openPort(
-	name)
+	name,
+	props = {})
 {
-	const port = chrome.runtime.connect();
+	const port = Object.assign(chrome.runtime.connect(), props);
 
 	port.name = name;
 	chrome.runtime.onConnect.dispatch(port);
@@ -38,7 +72,9 @@ function openPort(
 }
 
 
-describe("a menu that closes soon after opening", () => {
+	// each test's import of background.js adds another listener to the same
+	// fake event, so the tests can't count the calls
+describe("a port that closes soon after background.js sees it open", () => {
 	beforeEach(async () => {
 		vi.useFakeTimers();
 		vi.clearAllMocks();
@@ -51,30 +87,98 @@ describe("a menu that closes soon after opening", () => {
 		vi.useRealTimers();
 	});
 
-	it("toggles tabs when it closes without a word, since that's a double-press", () => {
-		const port = openPort("menu");
+	it("toggles tabs when it's the popup window's, since that's a double-press", () => {
+		const port = openPort("popup");
 
 		vi.advanceTimersByTime(MaxPopupLifetime - 50);
 		port.onDisconnect.dispatch(port);
 
-		expect(toggleRecentTabs).toHaveBeenCalledOnce();
+		expect(toggleRecentTabs).toHaveBeenCalled();
 	});
 
-	it("doesn't toggle when it said the user picked an item", () => {
-		const port = openPort("menu");
+	it("doesn't toggle once the popup window has been open longer than a double-press takes", () => {
+		const port = openPort("popup");
 
-		vi.advanceTimersByTime(MaxPopupLifetime - 50);
-		port.onMessage.dispatch("pickedItem");
+		vi.advanceTimersByTime(MaxPopupLifetime + 50);
 		port.onDisconnect.dispatch(port);
 
 		expect(toggleRecentTabs).not.toHaveBeenCalled();
 	});
 
-	it("doesn't toggle when it said which tab the user picked", () => {
+		// the worker makes this port for itself at startup when the popup
+		// window is already open.  it drops right away if the window was
+		// closing, which isn't the user pressing anything.
+	it("doesn't toggle when it's the worker's stand-in for the popup window's port", () => {
+		const port = openPort("popup", { isStandIn: true });
+
+		port.onDisconnect.dispatch(port);
+
+		expect(toggleRecentTabs).not.toHaveBeenCalled();
+	});
+
+	it("toggles tabs when it's the menu's and the page never said why it closed", async () => {
 		const port = openPort("menu");
 
+		vi.advanceTimersByTime(MaxPopupLifetime - 50);
+		port.onDisconnect.dispatch(port);
+		await flush();
+
+		expect(toggleRecentTabs).toHaveBeenCalled();
+	});
+
+	it("doesn't toggle when the menu was open longer than that and reported no press", async () => {
+		const port = openPort("menu");
+
+		vi.advanceTimersByTime(MaxPopupLifetime + 50);
+		port.onDisconnect.dispatch(port);
+		await flush();
+
+		expect(toggleRecentTabs).not.toHaveBeenCalled();
+	});
+
+		// the page keeps running for a while after the second press, so the
+		// port can close well after MaxPopupLifetime
+	it("toggles when the menu reported a second press of its shortcut, however late the port closes", async () => {
+		const port = openPort("menu");
+
+		port.onMessage.dispatch(altKeyDown("e", MaxPressGap - 50));
+		vi.advanceTimersByTime(MaxPopupLifetime + 500);
+		port.onDisconnect.dispatch(port);
+		await flush();
+
+		expect(toggleRecentTabs).toHaveBeenCalled();
+	});
+
+	it("doesn't toggle when the second press came too long after the menu opened", async () => {
+		const port = openPort("menu");
+
+		port.onMessage.dispatch(altKeyDown("e", MaxPressGap + 50));
+		vi.advanceTimersByTime(MaxPopupLifetime - 50);
+		port.onDisconnect.dispatch(port);
+		await flush();
+
+		expect(toggleRecentTabs).not.toHaveBeenCalled();
+	});
+
+		// alt-Q is the popup window's shortcut, not the menu's
+	it("doesn't take another shortcut's key for a second press of the menu's", async () => {
+		const port = openPort("menu");
+
+		port.onMessage.dispatch(altKeyDown("q", MaxPressGap - 50));
+		vi.advanceTimersByTime(MaxPopupLifetime + 500);
+		port.onDisconnect.dispatch(port);
+		await flush();
+
+		expect(toggleRecentTabs).not.toHaveBeenCalled();
+	});
+
+	it("doesn't toggle when the menu reported a press and then a pick", async () => {
+		const port = openPort("menu");
+
+		port.onMessage.dispatch(altKeyDown("e", MaxPressGap - 50));
 		port.onMessage.dispatch({ message: "pickedItem", tabID: 2 });
 		port.onDisconnect.dispatch(port);
+		await flush();
 
 		expect(toggleRecentTabs).not.toHaveBeenCalled();
 	});
@@ -109,62 +213,5 @@ describe("a menu that closes soon after opening", () => {
 		port.onDisconnect.dispatch(port);
 
 		expect(checkMenuPick).not.toHaveBeenCalled();
-	});
-
-	it("doesn't toggle when it said it was closed by esc", () => {
-		const port = openPort("menu");
-
-		port.onMessage.dispatch("closedByEsc");
-		port.onDisconnect.dispatch(port);
-
-		expect(toggleRecentTabs).not.toHaveBeenCalled();
-	});
-
-	it("doesn't toggle when esc is followed by the menu's own close", () => {
-		const port = openPort("menu");
-
-			// closeWindow() posts both when the menu is closed by esc
-		port.onMessage.dispatch("closedByEsc");
-		port.onMessage.dispatch("pickedItem");
-		port.onDisconnect.dispatch(port);
-
-		expect(toggleRecentTabs).not.toHaveBeenCalled();
-	});
-
-	it("doesn't toggle once it's been open longer than a double-press takes", () => {
-		const port = openPort("menu");
-
-		vi.advanceTimersByTime(MaxPopupLifetime + 50);
-		port.onDisconnect.dispatch(port);
-
-		expect(toggleRecentTabs).not.toHaveBeenCalled();
-	});
-
-		// sw.js caches a connect that arrives while the worker is starting, and
-		// replays it once the worker has loaded, saying when it really arrived
-	it("counts from when the menu opened, not from when a slow worker start replayed it", () => {
-		globalThis.replayedEventTime = Date.now() - 1500;
-
-		const port = openPort("menu");
-
-		globalThis.replayedEventTime = undefined;
-		vi.advanceTimersByTime(MaxPopupLifetime - 50);
-		port.onDisconnect.dispatch(port);
-
-		expect(toggleRecentTabs).not.toHaveBeenCalled();
-	});
-
-	it("still toggles for a replayed menu that closes soon after it really opened", () => {
-		globalThis.replayedEventTime = Date.now() - 100;
-
-		const port = openPort("menu");
-
-		globalThis.replayedEventTime = undefined;
-		vi.advanceTimersByTime(200);
-		port.onDisconnect.dispatch(port);
-
-			// each test's import of background.js adds another listener to the
-			// same fake event, so don't count the calls
-		expect(toggleRecentTabs).toHaveBeenCalled();
 	});
 });
