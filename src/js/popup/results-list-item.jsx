@@ -85,9 +85,10 @@ export default class ResultsListItem extends React.Component {
 	};
 
 
-    handleMouseMove = () =>
+    handleMouseMove = (
+		event) =>
 	{
-		this.props.onHover(this.props.index);
+		this.props.onHover(this.props.index, event);
 	};
 
 

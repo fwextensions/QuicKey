@@ -1,6 +1,9 @@
 	// this triggers warnings about having to add a listener for error on the
 	// initial evaluation of the worker script, but it still seems to work
 import "@/lib/error-handler";
+	// keep this second, so that everything below waits on it.  it does
+	// nothing unless a dev build asks for a slow start.
+import "@/background/debug-start-delay";
 import popupWindow from "@/background/popup-window";
 import toolbarIcon from "@/background/toolbar-icon";
 import recentTabs from "@/background/recent-tabs";
@@ -8,6 +11,7 @@ import storage from "@/background/quickey-storage";
 import trackers from "@/background/page-trackers";
 import { isPopupWindow } from "@/background/popup-utils";
 import handleStartup from "@/background/startup";
+import checkMenuPick from "@/background/check-menu-pick";
 import log from "@/background/persistent-log";
 import initEventController from "@/shared/eventController";
 import { toggleRecentTabs } from "@/shared/commandHandlers";
@@ -149,11 +153,23 @@ chrome.runtime.onConnect.addListener(port => {
 	}
 //console.log("---- background: onConnect", port?.name);
 
-	const connectTime = Date.now();
+		// if sw.js is replaying a connect that arrived while this worker was
+		// still starting, use when it arrived.  the time of the replay would
+		// make a menu that had been open through a slow start look like it had
+		// only just opened, and closing it would be taken for a double-press.
+	const connectTime = globalThis.replayedEventTime ?? Date.now();
 		// the port this worker made for itself at startup, below, rather than
 		// one a page opened in init.js
 	const isStandIn = port.isStandIn === true;
-	let closedByEsc = false;
+	let closedOnPurpose = false;
+		// the window the menu opened over, so a failed pick can say whether it
+		// was of a tab in another window.  kept as a promise, since a quick
+		// pick can arrive before it resolves.
+	const menuWindowID = port.name == "menu"
+		? chrome.windows.getLastFocused()
+			.then((window) => window?.id ?? null)
+			.catch(() => null)
+		: null;
 
 DEBUG && console.log("== onConnect", port.name, state.startingUp);
 
@@ -172,7 +188,20 @@ DEBUG && console.log("== onConnect", port.name, state.startingUp);
 // TODO: this only needs to be done for the menu case
 	port.onMessage.addListener(message => {
 //console.log("---- background: onMessage", port.name, message);
-		closedByEsc = (message == "closedByEsc");
+			// the page says when it's closing because of something the user
+			// did in it, either pressing esc or picking an item.  a pick of a
+			// tab comes as an object with its ID.
+		const name = message?.message ?? message;
+
+		closedOnPurpose = (name == "closedByEsc" || name == "pickedItem");
+
+		if (port.name == "menu" && name == "pickedItem" && typeof message?.tabID == "number") {
+				// the menu can't see whether its pick worked, since its page
+				// may be destroyed before the tab is activated.  start watching
+				// now, before the switch, rather than when the menu has gone.
+			checkMenuPick({ tabID: message.tabID, menuWindowID }, tracker)
+				.catch(error => tracker.exception(error));
+		}
 	});
 
 	port.onDisconnect.addListener(port => {
@@ -191,7 +220,10 @@ DEBUG && console.log("== onConnect", port.name, state.startingUp);
 			// starts, not when the user opens anything.  it drops right away if
 			// the popup page was already closing, such as after a hide behavior
 			// change, which woke the worker and then switched to the previous tab.
-		if (!isStandIn && !closedByEsc && Date.now() - connectTime < MaxPopupLifetime) {
+			// nor can a menu that said it was closing: without that, picking a
+			// tab within MaxPopupLifetime of opening the menu switched to it
+			// and then toggled straight back.
+		if (!isStandIn && !closedOnPurpose && Date.now() - connectTime < MaxPopupLifetime) {
 				// this was a double-press of alt-Q, so toggle the tabs
 			toggleRecentTabs();
 		}

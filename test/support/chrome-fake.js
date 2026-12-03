@@ -510,6 +510,13 @@ export function createChromeFake(
 					? Promise.resolve(cloneWindow(win))
 					: Promise.reject(new Error(`No window with id: ${id}.`));
 			},
+			getLastFocused: () => {
+				const win = getWindowById(focusedWindowId);
+
+				return win
+					? Promise.resolve(cloneWindow(win))
+					: Promise.reject(new Error("No last-focused window"));
+			},
 			update: (id, props) => {
 				const win = getWindowById(id);
 
