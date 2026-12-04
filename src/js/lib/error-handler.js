@@ -1,17 +1,14 @@
+	// keep this first, so that it starts stdout before page-trackers pauses to
+	// wait for Chrome
+import "@/background/persistent-log";
 import trackers from "@/background/page-trackers";
 import { IsDev } from "@/background/constants";
-//import stdout from "@/lib/stdout";
-import stdout from "stdout-ext";
 
 	// default DEBUG to true in a development build
 globalThis.DEBUG = typeof globalThis.DEBUG !== "boolean"
 //	? false
 	? IsDev
 	: globalThis.DEBUG;
-
-if (globalThis.DEBUG) {
-	stdout("lnkfeennpkaoelponfafleomlmgjfjok");
-}
 
 function getStack(
 	error)

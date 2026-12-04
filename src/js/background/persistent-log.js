@@ -1,3 +1,5 @@
+import stdout from "stdout-ext";
+
 	// a persistent debug log stored in chrome.storage.local, so that events
 	// that happen around a Chrome restart can be examined afterwards.  the
 	// service worker console is destroyed when Chrome quits, so any normal
@@ -123,6 +125,15 @@ export default function log(
 	}
 
 	return flushPromise;
+}
+
+
+	// start stdout here instead of in error-handler.js so that every bundle with
+	// its own copy of log() adds it to the ignored callers, and the line that
+	// called log() is shown, not the console.log() inside it.  check the build mode
+	// instead of DEBUG, so the bundler can drop all of stdout from production.
+if (import.meta.env.MODE !== "production") {
+	stdout({ ignoreCallers: [log] });
 }
 
 
