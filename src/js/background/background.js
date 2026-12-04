@@ -12,6 +12,9 @@ import trackers from "@/background/page-trackers";
 import { isPopupWindow } from "@/background/popup-utils";
 import handleStartup from "@/background/startup";
 import checkMenuPick from "@/background/check-menu-pick";
+import watchForDoublePress from "@/background/double-press";
+import getChromeShortcuts from "@/background/get-chrome-shortcuts";
+import { CommandIDs } from "@/background/constants";
 import log from "@/background/persistent-log";
 import initEventController from "@/shared/eventController";
 import { toggleRecentTabs } from "@/shared/commandHandlers";
@@ -25,9 +28,6 @@ if (globalThis.DEBUG) {
 	// relaunch woke the worker at all, and whether onStartup fired after it
 log("service worker loaded");
 
-	// if the popup is opened and closed within this time, switch to the
-	// previous tab
-const MaxPopupLifetime = 450;
 const RestartDelay = 60 * 1000;
 	// how long the tab handlers stay quiet after a restart if nothing else
 	// clears the flag.  generous, since a big profile can take over a minute to
@@ -49,6 +49,15 @@ function delay(
 	ms)
 {
 	return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+
+	// the shortcut Chrome currently has for opening the menu, to tell a second
+	// press of it from the other keys the menu page reports
+function getMenuShortcut()
+{
+	return getChromeShortcuts()
+		.then((shortcuts) => shortcuts.find(({ id }) => id == CommandIDs.OpenMenuCommand));
 }
 
 
@@ -152,15 +161,9 @@ chrome.runtime.onConnect.addListener(port => {
 	}
 //console.log("---- background: onConnect", port?.name);
 
-		// if sw.js is replaying a connect that arrived while this worker was
-		// still starting, use when it arrived.  the time of the replay would
-		// make a menu that had been open through a slow start look like it had
-		// only just opened, and closing it would be taken for a double-press.
-	const connectTime = globalThis.replayedEventTime ?? Date.now();
 		// the port this worker made for itself at startup, below, rather than
 		// one a page opened in init.js
 	const isStandIn = port.isStandIn === true;
-	let closedOnPurpose = false;
 		// the window the menu opened over, so a failed pick can say whether it
 		// was of a tab in another window.  kept as a promise, since a quick
 		// pick can arrive before it resolves.
@@ -187,12 +190,11 @@ DEBUG && console.log("== onConnect", port.name, state.startingUp);
 // TODO: this only needs to be done for the menu case
 	port.onMessage.addListener(message => {
 //console.log("---- background: onMessage", port.name, message);
-			// the page says when it's closing because of something the user
-			// did in it, either pressing esc or picking an item.  a pick of a
-			// tab comes as an object with its ID.
+			// the menu says when it's closing because the user picked an
+			// item.  a pick of a tab comes as an object with its ID.
+			// double-press.js listens for the same messages, to tell a pick
+			// or esc from a second press of the shortcut.
 		const name = message?.message ?? message;
-
-		closedOnPurpose = (name == "closedByEsc" || name == "pickedItem");
 
 		if (port.name == "menu" && name == "pickedItem" && typeof message?.tabID == "number") {
 				// the menu can't see whether its pick worked, since its page
@@ -214,19 +216,32 @@ DEBUG && console.log("== onConnect", port.name, state.startingUp);
 				popupWindow.close("popup-port-disconnected");
 //			}
 		}
-
-			// a stand-in port can't be a double-press: it's made when the worker
-			// starts, not when the user opens anything.  it drops right away if
-			// the popup page was already closing, such as after a hide behavior
-			// change, which woke the worker and then switched to the previous tab.
-			// nor can a menu that said it was closing: without that, picking a
-			// tab within MaxPopupLifetime of opening the menu switched to it
-			// and then toggled straight back.
-		if (!isStandIn && !closedOnPurpose && Date.now() - connectTime < MaxPopupLifetime) {
-				// this was a double-press of alt-Q, so toggle the tabs
-			toggleRecentTabs();
-		}
 	});
+
+		// a popup window or menu that's closed by a second press of its
+		// shortcut is a double-press, so toggle the tabs.  the worker does
+		// that even when the popup window's page has control: the menu
+		// connecting always wakes the worker, its timing of the port doesn't
+		// depend on a hidden page that can be slow to hear about the close,
+		// and for the popup window, its own page is the one going away.
+		// the menu's page reports the keys it sees, so a second press can be
+		// timed from the key going down rather than from the port closing.
+		// a stand-in port can't be a double-press: it's made when the worker
+		// starts, not when the user opens anything.  it drops right away if
+		// the popup page was already closing, such as after a hide behavior
+		// change, which woke the worker and then switched to the previous tab.
+	if (!isStandIn) {
+		watchForDoublePress(
+			port,
+			({ pressTime, lifetime }) => {
+				log("double-press of the", port.name, "shortcut:", pressTime !== undefined
+					? `key down ${pressTime} ms after the page started`
+					: `closed after ${lifetime} ms`);
+				toggleRecentTabs();
+			},
+			port.name == "menu" ? getMenuShortcut : undefined
+		);
+	}
 });
 
 

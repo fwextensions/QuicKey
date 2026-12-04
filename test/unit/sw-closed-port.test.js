@@ -100,4 +100,55 @@ describe("sw.js replaying port connections", () => {
 		Date.now.mockRestore();
 		void popupPort;
 	});
+
+		// the menu's page reports a second press of its shortcut on its port.
+		// when that double-press is what started the worker, the report comes
+		// before background.js has a listener on the port.
+	it("hands a replayed port's listeners what the page posted while the worker was starting", async () => {
+		const heard = [];
+		let finishLoading;
+
+		importScripts.mockImplementation(() => {
+			finishLoading = () => {
+				chrome.runtime.onConnect.addListener((port) => {
+					heard.push(["connect", port.name]);
+					port.onMessage.addListener((message, sender) =>
+						heard.push([port.name, message, sender === port]));
+				});
+				globalThis.backgroundLoaded();
+			};
+		});
+
+		vi.resetModules();
+		await import("@/background/sw");
+
+		const menuPort = connect("menu");
+		const closedPort = connect("popup");
+
+		menuPort.onMessage.dispatch({ message: "menuKey", key: "Alt" }, menuPort);
+		menuPort.onMessage.dispatch({ message: "menuKey", key: "e" }, menuPort);
+		closedPort.onMessage.dispatch("pickedItem", closedPort);
+		closedPort.onDisconnect.dispatch(closedPort);
+
+		expect(heard).toEqual([]);
+
+		finishLoading();
+
+			// in the order they were posted, after the port's own connect, and
+			// nothing for the port that had closed
+		expect(heard).toEqual([
+			["connect", "menu"],
+			["menu", { message: "menuKey", key: "Alt" }, true],
+			["menu", { message: "menuKey", key: "e" }, true],
+		]);
+
+			// from here on the page's messages go straight to the listeners,
+			// once each
+		menuPort.onMessage.dispatch("pickedItem", menuPort);
+
+		expect(heard.at(-1)).toEqual(["menu", "pickedItem", true]);
+		expect(heard).toHaveLength(4);
+		expect(menuPort.onMessage.listenerCount()).toBe(1);
+		expect(closedPort.onMessage.listenerCount()).toBe(0);
+	});
 });
