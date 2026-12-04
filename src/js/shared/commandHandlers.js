@@ -310,6 +310,22 @@ async function handleCommand(
 	}
 }
 
+	// get the undocked devtools window that has focus, if any.  its page doesn't
+	// count as an active tab, so there's no tab to position the popup against.
+	// windows calls ignore devtools windows unless they're asked for by type.
+async function getFocusedDevTools()
+{
+	try {
+		const window = await chrome.windows.getLastFocused({ windowTypes: ["devtools"] });
+
+			// this can be a devtools window that's behind something else, so
+			// only use it if it has the focus now
+		return window?.focused ? window : undefined;
+	} catch (e) {
+			// getLastFocused() throws if there are no devtools windows open
+	}
+}
+
 	// commandTab is the active tab that onCommand passed, if any
 async function openPopupWindow(
 	focusSearch = false,
@@ -361,7 +377,7 @@ async function openPopupWindow(
 			// the popup window isn't open, so create a new one.  tell it whether
 			// to focus the search box or navigate recents.
 		const result = await popupWindow.create(
-			state.activeTab,
+			state.activeTab || await getFocusedDevTools(),
 			{ focusSearch, navigatingRecents: state.navigatingRecents },
 			state.navigatingRecents ? "right-center-screen" : "center-center"
 		);
@@ -387,8 +403,13 @@ async function openPopupWindow(
 			// itself centered on the current browser window, and whether to
 			// select the first item.  if there's no activeTab (such as when
 			// the shortcut is pressed and a devtools window is in the
-			// foreground), the popup will appear aligned to the screen.
-		return sendPopupMessage("showWindow", { focusSearch, activeTab: state.activeTab });
+			// foreground), the popup will be centered on the devtools window,
+			// or on the screen if there isn't one.
+		return sendPopupMessage("showWindow", {
+			focusSearch,
+			activeTab: state.activeTab,
+			targetWindow: state.activeTab ? undefined : await getFocusedDevTools()
+		});
 	}
 
 		// the popup is open and focused, so use the shortcut to move the

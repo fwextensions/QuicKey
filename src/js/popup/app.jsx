@@ -1118,7 +1118,8 @@ export default class App extends React.Component {
 	async showWindow({
 		focusSearch,
 		activeTab,
-		screenTab})
+		screenTab,
+		targetWindow})
 	{
 			// only count this as a banner display if the window was hidden,
 			// so that showing an already visible window doesn't burn one of
@@ -1161,7 +1162,7 @@ export default class App extends React.Component {
 			// the tab list should already be correct in most cases, but
 			// load them again just to make sure
 		return this.loadTabs()
-			.then(() => this.showPopupWindow(activeTab, screenTab));
+			.then(() => this.showPopupWindow(activeTab || targetWindow, screenTab));
 	}
 
 
@@ -1258,11 +1259,12 @@ export default class App extends React.Component {
 	}
 
 
-		// with an activeTab, the popup is centered on that tab's window.
-		// otherwise, it goes at the right side of a screen, which is screenTab's
-		// screen if there is one, or the primary screen if not.
+		// with a tab or window, the popup is centered on that window.  otherwise,
+		// it's centered on the primary screen, unless the user is navigating
+		// recents.  then it goes at the right side of a screen, which is
+		// screenTab's screen if there is one, or the primary screen if not.
 	showPopupWindow(
-		activeTab,
+		tabOrWindow,
 		screenTab)
 	{
 		if (!popupWindow) {
@@ -1271,11 +1273,11 @@ export default class App extends React.Component {
 			return;
 		}
 
-		if (!activeTab && screenTab) {
+		if (!tabOrWindow && this.navigatingRecents) {
 			return popupWindow.show(screenTab, "right-center-screen");
 		}
 
-		return popupWindow.show(activeTab, activeTab ? "center-center" : "right-center");
+		return popupWindow.show(tabOrWindow, "center-center");
 	}
 
 
