@@ -1,4 +1,4 @@
-import stdout from "stdout-ext";
+import stdout from "stdout-mcp";
 
 	// a persistent debug log stored in chrome.storage.local, so that events
 	// that happen around a Chrome restart can be examined afterwards.  the
