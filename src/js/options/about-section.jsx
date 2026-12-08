@@ -1,5 +1,5 @@
 import React, { useContext } from "react";
-import { Version } from "@/background/constants";
+import { Version, StoreURL, StoreReviewsURL } from "@/background/constants";
 import { OptionsContext } from "./options-provider";
 import { Section } from "./sections";
 import { utm } from "./utils";
@@ -18,7 +18,7 @@ export default function AboutSection()
 				Quicksilver-style search or a most recently used list.
 			</p>
 			<p>
-				<a href="https://chrome.google.com/webstore/detail/quickey-%E2%80%93-the-quick-tab-s/ldlghkoiihaelfnggonhjnfiabmaficg" target="_blank">Version {Version}</a>
+				<a href={StoreURL} target="_blank">Version {Version}</a>
 			</p>
 			<p>
 				<a href={utm("https://fwextensions.github.io/QuicKey/", "about")} target="_blank">Help page</a>
@@ -30,7 +30,7 @@ export default function AboutSection()
 				<a href="https://github.com/fwextensions/QuicKey" target="_blank">Source code</a>
 			</p>
 			<p>
-				<a href="https://chrome.google.com/webstore/detail/quickey-%E2%80%93-the-quick-tab-s/ldlghkoiihaelfnggonhjnfiabmaficg/reviews" target="_blank">Add a review</a>
+				<a href={StoreReviewsURL} target="_blank">Add a review</a>
 			</p>
 
 			<h2>Feedback and support</h2>

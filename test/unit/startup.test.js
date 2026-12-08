@@ -185,6 +185,32 @@ describe("startup", () => {
 		expect(deps.tracker.event).toHaveBeenCalledWith("extension", "open-options");
 	});
 
+	it("opens the welcome message when updating from 1.7, as Edge store users do", async () => {
+		const { deps } = makeDeps({
+			lastUsedVersion: "1.7.4",
+			installedWith: { reason: "update", previousVersion: "1.7.4" },
+		});
+		const createTab = vi.spyOn(chrome.tabs, "create");
+
+		await handleStartup(deps);
+
+		expect(createTab).toHaveBeenCalledExactlyOnceWith({
+			url: `chrome-extension://${chrome.runtime.id}/options.html#/popup?welcome-v2`,
+		});
+	});
+
+	it("does not open the welcome message on a fresh install", async () => {
+		const { deps } = makeDeps({
+			lastUsedVersion: "",
+			installedWith: { reason: "install" },
+		});
+		const createTab = vi.spyOn(chrome.tabs, "create");
+
+		await handleStartup(deps);
+
+		expect(createTab).not.toHaveBeenCalled();
+	});
+
 	it("does not open the options page for updates from other versions", async () => {
 		const { deps } = makeDeps({
 			lastUsedVersion: "2.0.1",
