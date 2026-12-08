@@ -32,7 +32,7 @@
     "@types/chrome": "^0.3.7",
     "adm-zip": "^0.6.1",
     "rollup-plugin-visualizer": "^7.1.1",
-    "stdout-mcp": "^0.1.0",
+    "stdout-mcp": "^0.1.1",
     "vite": "^8.3.5",
     "vite-plugin-static-copy": "^4.1.1",
     "vitest": "^5.0.5"
