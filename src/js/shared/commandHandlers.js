@@ -493,9 +493,19 @@ function isAddableTab(
 }
 
 
+	// the active tab, for a context that isn't told about tab events
+function getActiveTab()
+{
+	return chrome.tabs.query({ active: true, lastFocusedWindow: true })
+		.then(([tab]) => tab)
+		.catch(() => null);
+}
+
+
 	// exported because background.js also calls this when the popup or menu
 	// port disconnects right after connecting, which means the user
-	// double-pressed the open-popup shortcut to switch tabs
+	// double-pressed the shortcut that opened it to switch tabs.  the worker
+	// does that whether or not it has control.
 export function toggleRecentTabs(
 	fromShortcut,
 	receivedTime = Date.now(),
@@ -513,6 +523,8 @@ export function toggleRecentTabs(
 	const command = fromShortcut ? ToggleTabsCommand : "toggle from double-press";
 		// the shortcut's active tab, if we should add it before toggling
 	let tabToAdd = null;
+		// whether this context is the one that's told about tab events
+	let hasControl = true;
 
 	enqueueRecentsCommand(trackCommand(command, (isStale, endPhase) => settingsLoaded
 			// if the user navigated to a tab but hasn't waited for the min
@@ -535,11 +547,29 @@ export function toggleRecentTabs(
 			// previous one was still running added the tab it had just left
 			// back on top, then toggled to the tab that was already active, so
 			// no activation came and every later toggle queued up behind it.
+			// a double-press of the menu's shortcut is handled by the worker
+			// even when the popup window's page has control, which it takes
+			// when the worker goes idle and keeps until it closes.  the tab
+			// events go to that page, so this worker has no pending add to
+			// flush, and the page's can be up to MinTabDwellTime behind.  ask
+			// for the active tab instead, now that the commands ahead of this
+			// one have finished switching, and let toggle() add it.
 		.then(() => {
 			endPhase("settings");
-			tabToAdd = isAddableTab(activeTab) && receivedTime > lastRecentsCommandEnd
-				? activeTab
-				: null;
+			hasControl = control.isHeld();
+
+			if (!hasControl) {
+				return getActiveTab().then((tab) => {
+					endPhase("activeTab");
+
+					return tab;
+				});
+			}
+
+			return receivedTime > lastRecentsCommandEnd ? activeTab : null;
+		})
+		.then((currentTab) => {
+			tabToAdd = isAddableTab(currentTab) ? currentTab : null;
 
 			if (tabToAdd) {
 				addTab.cancel();
@@ -589,7 +619,9 @@ export function toggleRecentTabs(
 		.then((switched) => {
 			endPhase("toggle");
 			log("toggle: switched:", switched,
-				switched ? "waiting for the activation" : "");
+				!switched ? "" : hasControl
+					? "waiting for the activation"
+					: "not waiting, the activation goes to the context with control");
 
 			return switched;
 		})
@@ -608,7 +640,10 @@ export function toggleRecentTabs(
 			// those are out of date, the target can be the tab that's already
 			// active.  so give up on the activation after MaxActivationWait,
 			// and cancel the wait so the next add isn't rushed through.
-		.then((switched) => switched && waitForActivation())
+			// a context without control never sees the activation.  the
+			// worker used to wait the full MaxActivationWait for it after a
+			// double-press, holding up any toggle queued behind this one.
+		.then((switched) => switched && hasControl && waitForActivation())
 		.then(() => {
 			endPhase("activation");
 			tracker.event("recents",
