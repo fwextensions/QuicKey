@@ -46,6 +46,21 @@ describe("checkMenuPick", () => {
 			expect(result).toBeNull();
 		});
 
+			// on some macOS setups, the menu's window says it isn't focused while
+			// the menu is open, and no onFocusChanged fires when the menu closes
+		it("sends nothing when the window never reports being focused", async () => {
+			const get = chrome.windows.get;
+
+			vi.spyOn(chrome.windows, "get").mockImplementation(async (id) =>
+				({ ...await get(id), focused: false }));
+
+			const result = await checkMenuPick(pick, tracker,
+				() => chrome.tabs.update(2, { active: true }));
+
+			expect(result).toBeNull();
+			expect(tracker.event).not.toHaveBeenCalled();
+		});
+
 		it("reports a tab that's never activated", async () => {
 			const result = await checkMenuPick(pick, tracker, doNothing);
 
@@ -79,6 +94,14 @@ describe("checkMenuPick", () => {
 
 			expect(result).toEqual({ tab_active: true, window_focused: false, other_window: true });
 			expect(tracker.event).toHaveBeenCalledOnce();
+		});
+
+		it("says what state the window was in", async () => {
+			await chrome.windows.update(2, { state: "fullscreen" });
+
+			const result = await checkMenuPick(pick, tracker, doNothing);
+
+			expect(result.window_state).toBe("fullscreen");
 		});
 	});
 

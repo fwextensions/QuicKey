@@ -82,8 +82,20 @@ export default async function checkMenuPick(
 		}
 
 		const windowID = after.tab.windowId;
+			// this may be a promise that resolved long ago
+		const menuWindow = await menuWindowID;
+		const inMenuWindow = typeof menuWindow == "number" && windowID === menuWindow;
 		const tabWasActive = tabActivated || before.tab.active;
-		const windowWasFocused = focusedWindowIDs.has(windowID)
+			// a tab in the window the menu opened over doesn't need that window
+			// to be focused again, since the user was already in it.  on some
+			// macOS setups, possibly fullscreen windows, Chrome and Chromium
+			// report that window as unfocused while the menu is open, and then
+			// fire no onFocusChanged when the menu closes and it gets focus
+			// back, which counted good picks as failures.
+			// the same-window failure in #170 and #173 was the tab never being
+			// activated, which tabWasActive still catches.
+		const windowWasFocused = inMenuWindow
+			|| focusedWindowIDs.has(windowID)
 			|| (before.window.focused && before.tab.windowId === windowID);
 
 		if (tabWasActive && windowWasFocused) {
@@ -94,8 +106,12 @@ export default async function checkMenuPick(
 			tab_active: tabWasActive,
 			window_focused: windowWasFocused
 		};
-			// this may be a promise that resolved long ago
-		const menuWindow = await menuWindowID;
+
+			// a fullscreen window on macOS lives in its own Space, which may
+			// change how focusing it behaves, so say what state it was in
+		if (typeof after.window.state == "string") {
+			params.window_state = after.window.state;
+		}
 
 		if (typeof menuWindow == "number") {
 				// whether the picked tab was in a different window from the one
