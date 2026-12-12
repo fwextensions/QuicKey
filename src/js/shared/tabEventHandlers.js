@@ -10,11 +10,9 @@ import storage from "@/background/quickey-storage";
 
 const TabRemovedDelay = 1000;
 
-// TODO: handle the startup event so this is set correctly, add to state.js
-//let startingUp = false;
-let ports = {};
+	// how this context reaches the popup or the toolbar menu
+let popupLink;
 let lastWindowID;
-let sendPopupMessage;
 	// bumped on every tab activation we add, so a focus change can tell whether a
 	// newer activation came in while it was querying for the window's tab
 let activationCount = 0;
@@ -43,17 +41,14 @@ function handleTabActivated({
 		activationCount++;
 		addTab(tabId);
 
-		if (ports.popup) {
+		if (popupLink.isPopupConnected()) {
 			storage.get(({tabIDs}) => {
 					// if the newly activated tab is the same as the most
 					// recent one in tabIDs, that means it was just
 					// reactivated after the popup was hidden, so we don't
 					// need to tell the popup to re-render in that case
 				if (tabId !== tabIDs.at(-1)) {
-//console.log("--- sending tabActivated", tabId, "old", tabIDs.slice(-1)[0]);
-					sendPopupMessage("tabActivated");
-				} else {
-//console.log("--- NOT sending tabActivated");
+					popupLink.notify("tabActivated");
 				}
 			}, "onActivated");
 		}
@@ -137,7 +132,7 @@ const EventHandlers = {
 export default function init(
 	context)
 {
-	({ sendPopupMessage, ports } = context);
+	({ popupLink } = context);
 
 	addListeners(EventHandlers);
 }

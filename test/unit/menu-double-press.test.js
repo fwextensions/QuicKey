@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { toggleRecentTabs } from "@/shared/commandHandlers";
 
 
 	// the background treats a menu that closes within MaxPopupLifetime of
@@ -12,8 +11,16 @@ import { toggleRecentTabs } from "@/shared/commandHandlers";
 	// else it starts up is stubbed out.
 vi.mock("@/lib/error-handler", () => ({}));
 vi.mock("@/background/startup", () => ({ default: vi.fn() }));
-vi.mock("@/shared/eventController", () => ({ default: vi.fn(() => vi.fn()) }));
-vi.mock("@/shared/commandHandlers", () => ({ toggleRecentTabs: vi.fn() }));
+	// the controller background.js starts.  only its toggleRecentTabs() and
+	// state matter to the port handling.
+const toggleRecentTabs = vi.hoisted(() => vi.fn());
+
+vi.mock("@/shared/controller", () => ({
+	startController: vi.fn(() => ({
+		state: { startingUp: false, activeTab: null },
+		toggleRecentTabs,
+	})),
+}));
 vi.mock("@/background/popup-window", () => ({
 	default: { isVisible: false, close: vi.fn(), create: vi.fn(), on: vi.fn() },
 }));

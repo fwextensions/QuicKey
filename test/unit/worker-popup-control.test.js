@@ -1,11 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { resetContexts, createContext } from "../support/context";
+import { createPopupLinkFake } from "../support/popup-link";
 import popupWindow from "@/background/popup-window";
 import settings from "@/background/settings";
 import toolbarIcon from "@/background/toolbar-icon";
 
 	// the full worker/popup coordination story, driven through the real
-	// eventController graph (control, controlledEvent, tabEventHandlers,
+	// controller graph (control, controlledEvent, tabEventHandlers,
 	// commandHandlers, recent-tabs, quickey-storage) in two simulated
 	// contexts: a service worker at /background.html and a popup at
 	// /popup.html.  the two module graphs are independent -- each has its own
@@ -67,20 +68,19 @@ async function flush(
 	}
 }
 
-	// stand up one extension context: import the graph, start the event
-	// controller the way background.js / the popup's init do, and hand back
-	// the modules the tests poke at
+	// stand up one extension context: import the graph, start the controller
+	// the way background.js and the popup page do, and hand back the modules
+	// the tests poke at
 function loadContext(
 	pathname)
 {
 	return createContext(pathname, async () => {
-		const initEventController = (await import("@/shared/eventController")).default;
+		const { startController } = await import("@/shared/controller");
 		const control = (await import("@/shared/control")).default;
-		const state = (await import("@/shared/state")).default;
-		const sendPopupMessage = vi.fn();
-		const sendMessage = initEventController({ sendPopupMessage, ports: {} });
+		const popupLink = createPopupLinkFake();
+		const { state, sendMessage } = startController({ popupLink });
 
-		return { control, state, sendMessage, sendPopupMessage };
+		return { control, state, sendMessage, popupLink };
 	});
 }
 

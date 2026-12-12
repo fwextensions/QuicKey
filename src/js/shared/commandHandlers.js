@@ -36,12 +36,11 @@ let lastTogglePromise = Promise.resolve();
 	// out of date once one of them finishes after the press.
 let lastRecentsCommandEnd = 0;
 let lastOpenPromise = Promise.resolve();
-let currentWindowLimitRecents = false;
 	// resolves once the settings that commands depend on have been loaded
 let settingsLoaded = Promise.resolve();
 let missedSettingChange = false;
-let ports = {};
-let sendPopupMessage;
+	// how this context reaches the popup or the toolbar menu
+let popupLink;
 
 
 	// report a failed command once, the same way other caught errors are, and
@@ -306,7 +305,7 @@ async function handleCommand(
 
 				return navigateRecents(
 					command === PreviousTabCommand ? -1 : 1,
-					currentWindowLimitRecents,
+					state.currentWindowLimitRecents,
 					endPhase,
 					tab
 				);
@@ -396,13 +395,13 @@ async function openPopupWindow(
 		return result;
 	}
 
-	if (ports.menu) {
+	if (popupLink.isMenuConnected()) {
 			// the menu is open, so route the shortcut to it as a selection
-			// change instead of showing the popup window.  sendPopupMessage()
-			// prefers the menu port, and the menu can't handle showWindow
-			// (it has no popupWindow connection), so sending it would just
-			// throw in the menu and nothing would appear.
-		return sendPopupMessage("modifySelected", { direction: 1 });
+			// change instead of showing the popup window.  popupLink.notify()
+			// prefers the menu, and the menu can't handle showWindow (it has
+			// no popupWindow connection), so sending it would just throw in
+			// the menu and nothing would appear.
+		return popupLink.notify("modifySelected", { direction: 1 });
 	}
 
 	if (!isPopupWindow(currentActiveTab)) {
@@ -414,7 +413,7 @@ async function openPopupWindow(
 			// the shortcut is pressed and a devtools window is in the
 			// foreground), the popup will be centered on the devtools window,
 			// or on the screen if there isn't one.
-		return sendPopupMessage("showWindow", {
+		return popupLink.notify("showWindow", {
 			focusSearch,
 			activeTab: state.activeTab,
 			targetWindow: state.activeTab ? undefined : await getFocusedDevTools()
@@ -423,9 +422,8 @@ async function openPopupWindow(
 
 		// the popup is open and focused, so use the shortcut to move the
 		// selection DOWN
-	if (sendPopupMessage("modifySelected", { direction: 1 })) {
-			// an error was returned from sending the message, so close
-			// the popup
+	if (!(await popupLink.notify("modifySelected", { direction: 1 }))) {
+			// the message couldn't be delivered, so close the popup
 		return popupWindow.close("modify-selected-failed");
 	}
 }
@@ -440,12 +438,13 @@ async function navigateRecents(
 	const label = toolbarIcon.isNormal ? "single" : "repeated";
 	const action = direction == -1 ? "previous" : "next";
 
-	if ((ports.popup && popupWindow.isVisible && !state.navigatingRecents) || ports.menu) {
+	if ((popupLink.isPopupConnected() && popupWindow.isVisible && !state.navigatingRecents)
+			|| popupLink.isMenuConnected()) {
 			// for recentTabs.navigate(), -1 is further back in the stack,
 			// but for the menu, 1 is moving the selection down, which is
 			// equivalent to going further back in the stack, so negate
 			// the value
-		sendPopupMessage("modifySelected", {
+		popupLink.notify("modifySelected", {
 			direction: -direction
 		});
 	} else {
@@ -462,14 +461,14 @@ async function navigateRecents(
 				await addTab.flush();
 				endPhase("flush");
 
-				if (!ports.popup) {
+				if (!popupLink.isPopupConnected()) {
 						// since the popup isn't currently open, we rely on it
 						// to detect that it's being opened to navigate recents
 						// and then change the selection instead of sending it
 						// the modifySelected message below
 					await openPopupWindow(false, undefined, endPhase, commandTab);
 				} else {
-					sendPopupMessage("modifySelected", {
+					popupLink.notify("modifySelected", {
 						direction: -direction,
 						navigatingRecents: true,
 							// so the popup can show itself on the screen
@@ -563,7 +562,7 @@ export function toggleRecentTabs(
 					// tell the popup that the user's no longer navigating
 					// recents, so that when it gets blurred after we toggle
 					// to the previous tab, it'll close itself
-				sendPopupMessage("stopNavigatingRecents");
+				popupLink.notify("stopNavigatingRecents");
 			}
 
 			state.navigatingRecents = false;
@@ -593,7 +592,7 @@ export function toggleRecentTabs(
 				state.activeTab = tabToAdd;
 			}
 
-			return recentTabs.toggle(currentWindowLimitRecents, tabToAdd);
+			return recentTabs.toggle(state.currentWindowLimitRecents, tabToAdd);
 		})
 		.then((switched) => {
 			endPhase("toggle");
@@ -642,20 +641,6 @@ function waitForActivation()
 		.finally(() => clearTimeout(timer));
 }
 
-function handlePopupMessage(
-	{ message },
-	sender,
-	sendResponse)
-{
-	if (message === "executeAddTab") {
-		addTab.flush();
-	} else if (message === "stopNavigatingRecents") {
-		state.navigatingRecents = false;
-	} else if (message === "getActiveTab") {
-		sendResponse(state.activeTab);
-	}
-}
-
 	// loading is true when the value was read from storage as this context
 	// starts or takes control, and false when the user just changed it
 function applySetting(
@@ -674,7 +659,7 @@ function applySetting(
 			popupWindow.hideBehavior = value;
 		}
 	} else if (key == k.CurrentWindowLimitRecents.Key) {
-		currentWindowLimitRecents = value;
+		state.currentWindowLimitRecents = value;
 	} else if (key == k.NavigateRecentsWithPopup.Key) {
 		state.navigateRecentsWithPopup = value;
 	}
@@ -731,10 +716,12 @@ function loadSettings()
 		.catch(error => tracker.exception(error));
 }
 
+	// add this module's listeners.  returns a function for startController()
+	// to call once this context holds control.
 export default function init(
 	context)
 {
-	({ sendPopupMessage, ports } = context);
+	({ popupLink } = context);
 
 	enableCommands("init");
 	checkMenuNotAlreadyOpen();
@@ -750,14 +737,12 @@ export default function init(
 		// that it knows if a setting changed while it was waiting
 	chrome.storage.onChanged.addListener(handleStorageChanged);
 
-	return (context) => {
+	return () => {
 			// this runs when the context takes control, which is the point
 			// where a page context (the hidden popup) needs to start
 			// listening for commands, since the worker is gone
 		enableCommands("took control");
 		checkMenuNotAlreadyOpen();
-
-		context.runtimeMessage.addListener(handlePopupMessage);
 
 			// update this flag in case the popup gets hidden or closed while the user
 			// is navigating recents by some mechanism other than releasing the modifier
