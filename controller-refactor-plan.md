@@ -1,0 +1,474 @@
+# Controller refactor plan
+
+This plan covers the code that runs in whichever context holds control: the
+command and tab handlers in `src/js/shared/`, the settings they depend on, and
+the calls between the worker, the popup and the options page. It was first
+written against `dev` at c099c0a in October 2026. This version is rewritten for
+`dev` at 330ab80 (v2.5.2).
+
+Every step is a refactor. Behavior shouldn't change, and each step leaves
+`npm run test:all` green and can ship on its own.
+
+
+## Status
+
+| Step | What | State |
+|---|---|---|
+| 1 | Settings through `storage.onChanged` | in progress on `claude/controller-refactor` |
+| 2 | One controller object owns the state | not started |
+| 3 | Controller calls the popup through `popupApi` | not started |
+| 4 | Popup calls the controller over `ipc` | not started |
+| 5 | Hand state over when control changes | not started |
+| 6 | Split `commandHandlers.js` | not started |
+| 7 | Cleanup | not started |
+
+An earlier attempt at steps 1 to 4 is on `claude/optimistic-davinci-yit9ru`,
+based on c099c0a. `dev` never took it, and has since moved 58 commits. Merging
+that branch now conflicts in seven files. `commandHandlers.js` is the worst,
+because `dev` rewrote much of it while that branch re-indented all of it. So
+this plan redoes the work on current `dev`, in a different order, and uses the
+old branch as a reference:
+
+| Old commit | What it did | Reuse |
+|---|---|---|
+| 38e530d | tests that pin down the messaging behavior | port the tests |
+| 5de980b | `createController()` and `popupLink` | port, keeping `settingsLoaded` |
+| 82b325e | `popupApi` object in the popup | port |
+| eba5b67 | `bindApi()`, `createControllerClient()` | port |
+| 6227adb | settings from `storage.onChanged` | redone here as step 1 |
+| f1bfba1 | controller interface over `ipc` | port, without `reopenPopup` |
+
+Three things from that branch no longer apply. `dev` removed `reopenPopup`
+(317b80f), fixed the undefined `warn()` in `app.jsx`, and added its own
+`menu-double-press.test.js`.
+
+
+## What 2.5.x showed
+
+Two bugs fixed in 2.5.0 and 2.5.1 came from each context keeping its own copy
+of the controller's state. The first plan listed that as a risk. It's now the
+main reason to do this work.
+
+- **d5de1ae.** A worker that started while the popup held control read the
+  settings at init, then missed a `settingChanged` message because it only
+  listens once it has control. The popup handled the message and closed
+  itself, and the worker took over with the old value. The fix added a
+  `missedSettingChange` flag and a second `runtime.onMessage` listener.
+- **ea74552.** The popup's copy of `popup-window.js` starts with
+  `hideBehavior` at "behind". When the popup took control and loaded a stored
+  "minimize", the setter saw a change and closed the popup. The same commit
+  fixed a null `activeTab` in `hide()`, because a popup that takes control
+  doesn't know the tab the worker recorded. The fix added
+  `loadHideBehavior()` next to the setter.
+- `popup-window.js` also has `refreshPopupID()` and `retryAfterResync()`,
+  which recover when a context's copy of the popup's window and tab IDs is
+  out of date.
+
+Each fix patched one field. The cause is the same in all three: when control
+passes from one context to the other, the new holder starts from its own
+module-level defaults.
+
+
+## Where things stand on `dev`
+
+### State
+
+| State | Where it lives |
+|---|---|
+| `startingUp`, `activeTab`, `navigatingRecents`, `navigateRecentsWithPopup` | `shared/state.js`, a mutable singleton that four modules read and write |
+| `currentWindowLimitRecents`, `settingsLoaded`, `missedSettingChange` | module variables in `commandHandlers.js` |
+| `lastOpenPromise`, `lastTogglePromise`, `lastRecentsCommandEnd`, `commandCount` | module variables in `commandHandlers.js` |
+| `menuOpen`, `commandsEnabled`, `watchingMenuClose` | module variables in `commandHandlers.js` |
+| `ports`, `sendPopupMessage` | passed to `initEventController()`, then copied into module variables in both handler modules |
+| `windowID`, `tabID`, `isVisible`, `isHiddenInTab`, `hideBehavior`, `lastActiveTab`, the popup's size | module variables in `popup-window.js`, one copy per context |
+| `lastWindowID` | module variable in `tabEventHandlers.js` |
+
+The popup still passes `ports: { popup: {} }` to `initEventController()`, a
+dummy object that only exists to make `if (ports.popup)` true.
+
+### Calls between contexts
+
+| Direction | Messages | How |
+|---|---|---|
+| controller → popup or menu | `modifySelected`, `showWindow`, `tabActivated`, `stopNavigatingRecents` | port `postMessage` in the worker, or a direct `this.onMessage()` call when the popup holds control. A truthy return from `sendPopupMessage()` means it failed. |
+| popup → controller | `getActiveTab`, `stopNavigatingRecents`, `executeAddTab` | `MessageTarget.sendMessage()`. A local `CustomEvent` when the popup holds control, otherwise `chrome.runtime.sendMessage()`. |
+| options → controller | `settingChanged`, for four keys listed by hand | `chrome.runtime.sendMessage()` |
+| popup or menu → worker | `closedByEsc`, `pickedItem` (a string, or an object with a `tabID`) | port `postMessage` |
+| popup → popup-window | `show`, `hide`, `blur`, `resize` | `ipc` channel `popup-window`, or a direct call when the popup holds control |
+| popup or menu → toolbar icon | `setColorScheme`, `setTabCount` | `ipc` channels `colorScheme` and `tabCount` |
+
+### Ranked findings
+
+1. **Each context keeps its own copy of controller state.** See the section
+   above. Steps 1, 2 and 5.
+2. **Five calling conventions between contexts.** Each has its own helper,
+   message shape and return value. Two receivers pick an action with an
+   `if` or `switch` on the message name. Steps 3 and 4.
+3. **`commandHandlers.js` does four jobs in 754 lines.** It tracks whether
+   the menu is open, queues and times commands, implements the commands, and
+   mirrors settings. Whether the menu is open has three sources: `ports.menu`
+   in `background.js`, `menuOpen` here, and the `__menu-open__` lock. The
+   queue's `isStale`, `endPhase` and `commandTab` are passed as parameters
+   through `openPopupWindow()` and `navigateRecents()`. `toggleRecentTabs()`
+   is a 100-line promise chain that five commits since October have fixed.
+   Step 6.
+4. **Three clocks decide when an event is too old.** `sw.js` drops cached
+   user events 2 s after they arrived. `controlledEvent.js` drops queued
+   events 1 s after it queued them. `trackCommand()` drops commands 5 s after
+   `handleCommand()` ran. For a replayed command that 5 s starts at the
+   replay, not the key press. `background.js` reads
+   `globalThis.replayedEventTime` for port connects, but `handleCommand()`
+   doesn't. No bug is known to come from this. Step 6.
+5. **Popup sizing is spread over three files.** `app.jsx`,
+   `window-padding.js` and `popup-window.js` each hold part of it, and nine
+   commits since October dealt with size, fit or placement. Not in this plan.
+6. **`popup/app.jsx` is 1,749 lines with no tests of `App`.** Not in this
+   plan. The small tested modules `dev` has pulled out of it
+   (`is-row-visible.js`, `pointer-tracker.js`, `switch-to-tab.js`) are the
+   pattern to continue.
+7. **`recent-tabs.js` is 1,005 lines.** `navigate()` alone is about 240. It
+   has tests, so it's lower priority. Not in this plan.
+8. **`background/recent-tabs.js` imports from `popup/`,** and the popup
+   imports eight modules from `background/`. Not in this plan.
+
+
+## Target design
+
+### The controller
+
+A factory in `src/js/shared/controller.js`. The worker and the popup page each
+create one. Only the context that holds the control lock runs it.
+
+```js
+export function createController({ popupLink })
+{
+	const state = {
+		startingUp: false,
+		activeTab: null,
+		navigatingRecents: false,
+		navigateRecentsWithPopup: false,
+		currentWindowLimitRecents: false,
+	};
+
+	// ...the handlers from commandHandlers.js and tabEventHandlers.js, closed
+	// over state and popupLink...
+
+	return {
+			// add the chrome listeners.  they're gated on control.
+		listen() {},
+			// called once this context holds control
+		start() {},
+			// what the popup calls
+		api: {
+			getActiveTab: () => state.activeTab,
+			stopNavigatingRecents() { state.navigatingRecents = false; },
+			flushAddTab: () => addTab.flush(),
+		},
+		state,
+	};
+}
+```
+
+`popupLink` is how the controller reaches the popup or the menu. It replaces
+`ports` and `sendPopupMessage`:
+
+```js
+const popupLink = {
+	isPopupConnected() {},		// replaces `ports.popup`
+	isMenuConnected() {},		// replaces `ports.menu`
+		// resolves to whether the message was delivered
+	notify(name, payload) {},
+};
+```
+
+The worker builds it from the ports that `background.js` tracks. The popup
+builds it around its own `App`, which removes the `ports: { popup: {} }`
+dummy. `openPopupWindow()` checks the boolean from `notify()` instead of
+treating any return value as an error.
+
+The controller has to keep `dev`'s `settingsLoaded` gate. On a cold start the
+command that woke the worker runs before a settings read can finish, so
+recents commands wait on that promise. The old branch's controller only read
+the settings in `start()` and would bring back the bug that 78f9d0b fixed.
+
+### Settings
+
+The controller mirrors four settings so that it doesn't read storage on every
+command: `showTabCount`, `hidePopupBehavior`, `currentWindowLimitRecents` and
+`navigateRecentsWithPopup`. After step 1 it gets changes from
+`chrome.storage.onChanged`:
+
+- The holder applies each of those settings that changed. A changed
+  `hidePopupBehavior` goes through the setter, which closes the popup so that
+  it's recreated with the new behavior.
+- A context that doesn't hold control notes that it missed a change, and reads
+  the settings again when it takes control.
+- The options page only saves. The four-key list in `app-container.jsx` goes
+  away, and so do the `settingChanged` message, `noteMissedSettingChange()`
+  and the extra `runtime.onMessage` listener.
+
+The `settingChanged` message also woke a sleeping worker, which is how a
+change made in the options page reached the toolbar badge when nothing else
+was running. `sw.js` therefore registers an empty `storage.onChanged` listener
+at the top level, so that a storage write still wakes the worker. The worker
+reads the settings fresh at init, so the change that woke it doesn't need
+replaying.
+
+### Calls between contexts
+
+Two interfaces, each a plain object of methods.
+
+- **`popupApi`**, in the popup and the menu: `modifySelected`, `showWindow`,
+  `tabActivated`, `stopNavigatingRecents`. The controller calls it through
+  `popupLink.notify()`. In the worker that goes over the port that `init.js`
+  connects. In a popup that holds control it's a direct call. The `switch` in
+  `App.onMessage` goes away.
+- **The controller's `api`**: `getActiveTab`, `flushAddTab`,
+  `stopNavigatingRecents`. The popup calls it through a client built by
+  `bindApi()`, which calls the popup's own controller when the popup holds
+  control, and otherwise makes an `ipc` call to the worker. `MessageTarget`,
+  the `local` flag and `handlePopupMessage()` go away.
+
+```js
+	// src/js/shared/api.js
+export function bindApi(names, getLocal, callRemote)
+{
+	return Object.fromEntries(names.map((name) => [
+		name,
+		(...args) => (getLocal && control.isHeld())
+			? Promise.resolve(getLocal()[name](...args))
+			: callRemote(name, ...args)
+	]));
+}
+```
+
+`popup/popup-window.js` becomes a `bindApi()` call too.
+
+The worker connects the `controller` channel when `background.js` loads, so
+that it's up when a popup opens. It registers the `api` as the receiver only
+once it holds control, and `ipc` queues calls until then. Every remote call
+comes from the popup and goes to the worker, because if the popup doesn't
+hold control, the worker does.
+
+### Transports after step 4
+
+| Transport | Calls it carries | Between |
+|---|---|---|
+| Port from `init.js` | lifecycle: connect, disconnect, `closedByEsc` and `pickedItem`, used to detect the menu's double-press, check a menu pick, and notice the popup page closing | popup or menu → worker |
+| | `popupApi`, sent by `popupLink.notify()` | worker → popup or menu |
+| `ipc` channels | `controller`: `getActiveTab`, `flushAddTab`, `stopNavigatingRecents` | popup → worker |
+| | `popup-window`: `show`, `hide`, `blur`, `resize` | popup → worker |
+| | `colorScheme`, `tabCount` | popup or menu → worker |
+| Direct calls | the `controller` and `popup-window` calls, and `popupApi`, when the popup page holds control | within the popup page |
+
+Runtime messages go away. Web locks also cross contexts, but they carry state,
+not calls. `__control__` decides who holds control, `__menu-open__` says
+whether the menu is open, and the storage locks serialize writes.
+
+**Why the port stays.** `init.js` connects it before React loads, so the
+worker sees the toolbar menu close even if the menu never finished loading.
+That's how a double-press of the menu's shortcut (alt-E by default) toggles
+tabs. The port already tells the menu and the popup apart, so the
+controller's messages use it too.
+
+**Why `ipc` and not runtime messages.** Waking the worker is the same either
+way. The difference is what happens to the request while the worker starts.
+
+- An `ipc` call made with no open channel stays queued in the caller's page.
+  The connect that wakes the worker carries no data. Once `background.js`
+  loads, its own `connect()` opens a port back, the queued calls go over it,
+  and the reply returns on the same port.
+- A runtime message is itself the event that wakes the worker. `sw.js` caches
+  and replays it, but its reply channel has closed by then, because the
+  placeholder listener didn't return `true`. The caller gets no result.
+
+`ipc` is point to point only by convention. `connect()` opens a port to every
+context that `getContexts()` reports, and if several have a channel with the
+same name, `call()` sends to all of them. Each channel name must have one
+live receiver.
+
+The reply gap could be fixed in `sw.js` instead, by having the
+`runtime.onMessage` placeholder return `true` and keep the original
+`sendResponse` for the replay. Runtime messages could then replace `ipc`. The
+decision in October was to stay with `ipc` for now.
+
+### Handing state over (step 5)
+
+When a context takes control, it should start from the state the previous
+holder had, not from defaults. Settings already come from storage. The rest
+is short-lived: `activeTab`, `navigatingRecents`, and the popup's window ID,
+tab ID, visibility and size.
+
+The proposal is to keep that state in `chrome.storage.session`, which is in
+memory, shared by all the extension's contexts, and survives a worker
+restart. The holder writes it when it changes, and `start()` reads it. That
+would let `refreshPopupID()`, `retryAfterResync()` and `loadHideBehavior()`
+go. This is the least settled part of the plan. The read adds an async step
+to taking control, and commands that arrive first would have to wait on it
+the way they wait on `settingsLoaded`.
+
+
+## Before and after
+
+These diagrams show only how one context calls another. Callers are on the
+left, receivers on the right. Each hexagon is a separate way of making a
+cross-context call, with its own conventions. The port's lifecycle messages
+aren't shown, since they don't change.
+
+| | Now | After step 4 |
+|---|---:|---:|
+| Calling conventions (helper, message shape, return value, who answers) | 5 | 2 |
+| Receivers that dispatch on a message name with `if` or `switch` | 2 | 0 |
+| `control.isHeld()` checks that choose a message path | 3 | 2 |
+| Return conventions | 3 (response, none, truthy = failed) | 1 (a promise) |
+| Transports (port, runtime messages, `ipc`) | 3 | 2 |
+
+### Now
+
+```mermaid
+flowchart LR
+    APP["Popup page"]
+    OPT["Options page"]
+    CW["Worker's handlers"]
+    CP["Popup's handlers,<br/>when it holds control"]
+
+    M1{{"sendMessage(name, payload, local)<br/>held: local CustomEvent<br/>else: runtime.sendMessage"}}
+    M2{{"raw runtime.sendMessage<br/>settingChanged"}}
+    M4{{"sendPopupMessage() to port<br/>truthy return = failed"}}
+    M5{{"sendPopupMessage() calls<br/>App.onMessage() directly"}}
+    M6{{"popup-window bridge<br/>held: direct, else: ipc"}}
+
+    R1["handlePopupMessage<br/>if/else on the name"]
+    R3["App.onMessage<br/>switch on the name"]
+    R4["popupWindow"]
+
+    APP --> M1 --> R1
+    OPT --> M2 --> R1
+    CW --> M4 --> R3
+    CP --> M5 --> R3
+    APP --> M6 --> R4
+
+    classDef mechanism fill:#fde2e2,stroke:#c0392b,color:#000
+    class M1,M2,M4,M5,M6 mechanism
+```
+
+### After step 4
+
+```mermaid
+flowchart LR
+    APP["Popup page"]
+    CTRL["Controller, in whichever<br/>context holds control"]
+
+    B{{"bindApi()<br/>held: direct call<br/>else: ipc call"}}
+    N{{"popupLink.notify(name)<br/>resolves to delivered"}}
+
+    R1["controller.api"]
+    R3["popupApi"]
+    R4["popupWindow"]
+
+    APP --> B
+    B -- "controller channel" --> R1
+    B -- "popup-window channel" --> R4
+    CTRL --> N --> R3
+
+    classDef mechanism fill:#dff3e4,stroke:#1e8449,color:#000
+    class B,N mechanism
+```
+
+The options page drops out of the second diagram. It saves settings, and the
+controller picks them up from `storage.onChanged`.
+
+
+## Steps
+
+### Step 1: settings through `storage.onChanged`
+
+First because it's the smallest, and because it removes the d5de1ae
+workaround. It changes `commandHandlers.js` in place and doesn't need the
+controller object.
+
+1. Fire `storage.onChanged` from the chrome fake's `storage.local`, the way
+   Chrome does.
+2. In `commandHandlers.js`, listen to `storage.onChanged`. Apply the changed
+   settings when this context holds control. Otherwise set
+   `missedSettingChange`.
+3. Remove the `settingChanged` branch of `handlePopupMessage()`,
+   `noteMissedSettingChange()` and its `runtime.onMessage` listener.
+4. Remove the message and the key list from `options/app-container.jsx`.
+5. Register an empty `storage.onChanged` listener in `sw.js`.
+
+Tests: a change is applied once, by the holder. A storage write that doesn't
+touch those settings does nothing. A waiting worker rereads the settings when
+it takes control after a change, and doesn't when nothing changed.
+
+### Step 2: one controller object
+
+Port 5de980b. Move `state.js` and the module variables of both handler
+modules into `createController()`. Add `popupLink`. Keep `settingsLoaded`,
+and load the settings in the worker when the controller is created, as
+`init()` does today. Transport stays as it is, with `eventController.js`
+reduced to `MessageTarget` over the controller.
+
+Tests: `controller.test.js`, which builds one controller with a scripted
+`popupLink` and drives open, navigate and toggle without the multi-context
+harness.
+
+### Step 3: `popupApi`
+
+Port 82b325e. Replace the `switch` in `App.onMessage` with a `popupApi`
+object that both the port listener and the popup's own `popupLink` call. Drop
+the `focusSearch` case, which nothing has sent since it was added in 2020.
+
+### Step 4: controller interface over `ipc`
+
+Port eba5b67 and f1bfba1, without `reopenPopup`. Add `bindApi()` and
+`createControllerClient()`. Delete `MessageTarget`, `eventController.js`,
+`handlePopupMessage()` and the `local` flag. Rewrite `popup/popup-window.js`
+with `bindApi()`.
+
+Tests: a popup that holds control calls its own controller. One that doesn't
+makes an `ipc` call. The worker only answers once it holds control.
+
+### Step 5: hand state over
+
+See the design section. Start with the popup's window ID, tab ID and
+visibility, since that's where the resync code is.
+
+### Step 6: split `commandHandlers.js`
+
+- A menu-state module that owns whether the menu is open and replaces the
+  three sources.
+- A command queue module that owns `trackCommand()`, the two queues and
+  staleness, and passes each command one context object instead of
+  `isStale`, `endPhase` and `commandTab` as separate parameters.
+- One age policy for events. The replay hands each handler the time the
+  event arrived, and `handleCommand()` measures from that.
+
+### Step 7: cleanup
+
+Remove the commented-out `startingUp` and `onCommandListener` blocks in the
+handler modules, and the stale "double-press of alt-Q" comment in
+`background.js`. The shortcut has been the menu's alt-E since the popup
+existed.
+
+
+## Risks and open questions
+
+- **`storage.onChanged` and the worker.** With a listener registered, Chrome
+  wakes the worker for every storage write, including the popup's writes
+  while it holds control. Tab events already wake it at those moments, so
+  this shouldn't add wake-ups in practice. It hasn't been measured in Chrome.
+- **`ipc` broadcast.** A `controller` channel is only safe while one context
+  receives on it. The worker is the only receiver in this design. A test with
+  both contexts alive should cover it.
+- **Receivers registered at import time.** `toolbar-icon.js` registers its
+  `colorScheme` and `tabCount` receivers when the module loads, in every
+  context that imports it, the popup included. Moving them into `start()`
+  would make them follow control.
+- **`startingUp` in the popup.** `onStartup` runs in the worker and sets the
+  worker's copy. A popup that holds control never sees it. Step 5 could carry
+  it across.
+- **Timing.** The open and toggle queues depend on what is awaited. The
+  regression suite has to stay green after every step, along with manual
+  checks of repeated alt-Q, held alt-S, double-press alt-E, navigating with
+  the popup, and a slow worker start with `VITE_WORKER_START_DELAY`.
