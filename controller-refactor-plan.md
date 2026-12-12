@@ -14,7 +14,7 @@ Every step is a refactor. Behavior shouldn't change, and each step leaves
 
 | Step | What | State |
 |---|---|---|
-| 1 | Settings through `storage.onChanged` | in progress on `claude/controller-refactor` |
+| 1 | Settings through `storage.onChanged` | done on `claude/controller-refactor`, tested but not yet run in Chrome |
 | 2 | One controller object owns the state | not started |
 | 3 | Controller calls the popup through `popupApi` | not started |
 | 4 | Popup calls the controller over `ipc` | not started |

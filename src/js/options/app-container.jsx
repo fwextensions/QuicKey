@@ -4,8 +4,7 @@ import OptionsApp from "./app";
 import trackers from "@/background/page-trackers";
 import storage from "@/background/quickey-storage";
 import settings from "@/background/settings";
-import { Platform, ShowTabCount, HidePopupBehavior, NavigateRecentsWithPopup,
-	CurrentWindowLimitRecents } from "@/background/constants";
+import { Platform } from "@/background/constants";
 import { OptionsProvider } from "./options-provider";
 import { withSearchParams } from "./with-search-params";
 import { utm } from "./utils";
@@ -105,20 +104,9 @@ class OptionsAppContainer extends React.Component {
 		value,
 		key) =>
 	{
+			// the background picks up the settings it depends on from
+			// storage.onChanged, so there's nothing to tell it here
 		settings.set(key, value)
-			.then(settings => {
-				if (key == ShowTabCount.Key || key == HidePopupBehavior.Key
-						|| key == NavigateRecentsWithPopup.Key
-						|| key == CurrentWindowLimitRecents.Key) {
-					chrome.runtime.sendMessage({
-						message: "settingChanged",
-						key,
-						value
-					});
-				}
-
-				return settings;
-			})
 			.then(this.setSettingsState);
 
 			// first convert the value to a string, since some values are
