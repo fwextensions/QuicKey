@@ -55,6 +55,21 @@ vi.mock("@/background/settings", () => ({
 	},
 }));
 
+	// record the calls the popup makes to the worker over ipc, since the
+	// chrome fake doesn't connect ports between contexts
+const ipcCalls = vi.hoisted(() => []);
+
+vi.mock("@/lib/ipc", () => ({
+	connect: (channelName) => ({
+		call: (name, ...args) => {
+			ipcCalls.push([channelName, name, ...args]);
+
+			return Promise.resolve();
+		},
+		receive: () => {},
+	}),
+}));
+
 const OpenPopupCommand = "010-open-popup-window";
 const PreviousTabCommand = "1-previous-tab";
 
@@ -76,11 +91,18 @@ function loadContext(
 {
 	return createContext(pathname, async () => {
 		const { startController } = await import("@/shared/controller");
+		const { createControllerClient } = await import("@/shared/controller-api");
 		const control = (await import("@/shared/control")).default;
 		const popupLink = createPopupLinkFake();
-		const { state, sendMessage } = startController({ popupLink });
+		const controller = startController({ popupLink });
 
-		return { control, state, sendMessage, popupLink };
+		return {
+			control,
+			state: controller.state,
+				// what the popup page uses to call the controller
+			client: createControllerClient(() => controller),
+			popupLink,
+		};
 	});
 }
 
@@ -90,6 +112,7 @@ beforeEach(() => {
 		// instances (popupWindow etc.) are shared by every context and every
 		// test; clear their call history between tests
 	vi.clearAllMocks();
+	ipcCalls.length = 0;
 	resetContexts({
 		tabs: [{ id: 1, url: "https://a.example.com/", windowId: 1, active: true }],
 	});
@@ -97,21 +120,19 @@ beforeEach(() => {
 
 
 describe("worker alone", () => {
-	it("claims control at startup and answers popup messages locally, not via chrome.runtime", async () => {
+	it("claims control at startup and answers its own calls locally, not over ipc", async () => {
 		const worker = await loadContext("/background.html");
 
 		await flush();
 
 		expect(worker.modules.control.isHeld()).toBe(true);
 
-		const sendMessageSpy = vi.spyOn(chrome.runtime, "sendMessage");
-
 		worker.modules.state.activeTab = { id: 42, url: "https://a.example.com/" };
 
-		const response = await worker.modules.sendMessage("getActiveTab", {}, true);
+		const response = await worker.modules.client.getActiveTab();
 
 		expect(response).toMatchObject({ id: 42 });
-		expect(sendMessageSpy).not.toHaveBeenCalled();
+		expect(ipcCalls).toEqual([]);
 	});
 
 	it("opens a new popup for the shortcut's tab without querying for the active tab", async () => {
@@ -154,7 +175,7 @@ describe("worker alone", () => {
 
 
 describe("worker and popup", () => {
-	it("a popup that doesn't hold control routes messages through chrome.runtime instead", async () => {
+	it("a popup that doesn't hold control calls the worker over ipc instead", async () => {
 		const worker = await loadContext("/background.html");
 
 		await flush();
@@ -166,11 +187,9 @@ describe("worker and popup", () => {
 		expect(worker.modules.control.isHeld()).toBe(true);
 		expect(popup.modules.control.isHeld()).toBe(false);
 
-		const sendMessageSpy = vi.spyOn(chrome.runtime, "sendMessage");
+		await popup.modules.client.getActiveTab();
 
-		await popup.modules.sendMessage("getActiveTab", {}, true);
-
-		expect(sendMessageSpy).toHaveBeenCalledExactlyOnceWith({ message: "getActiveTab" });
+		expect(ipcCalls).toEqual([["controller", "getActiveTab"]]);
 	});
 
 	it("a command is handled exactly once, by the context that holds control", async () => {
@@ -217,14 +236,12 @@ describe("worker and popup", () => {
 		expect(popup.modules.control.isHeld()).toBe(true);
 
 			// the popup now answers messages locally...
-		const sendMessageSpy = vi.spyOn(chrome.runtime, "sendMessage");
-
 		popup.modules.state.activeTab = { id: 7, url: "https://a.example.com/" };
 
-		const response = await popup.modules.sendMessage("getActiveTab", {}, true);
+		const response = await popup.modules.client.getActiveTab();
 
 		expect(response).toMatchObject({ id: 7 });
-		expect(sendMessageSpy).not.toHaveBeenCalled();
+		expect(ipcCalls).toEqual([]);
 
 			// ...and handles commands, exactly once, with the dead worker silent
 		chrome.commands.onCommand.dispatch(OpenPopupCommand);

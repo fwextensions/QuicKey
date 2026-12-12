@@ -19,6 +19,7 @@ import handleRef from "@/lib/handle-ref";
 import copyTextToClipboard from "@/lib/copy-to-clipboard";
 import { connect } from "@/lib/ipc";
 import { startController } from "@/shared/controller";
+import { createControllerClient } from "@/shared/controller-api";
 import { createApiDispatcher } from "@/shared/api";
 import control from "@/shared/control";
 import recentTabs from "@/background/recent-tabs";
@@ -150,7 +151,12 @@ export default class App extends React.Component {
 	fitBudget = createFitBudget();
 	nextFrameRequestID = 0;
 	port = null;
-	sendRuntimeMessage = (...args) => console.error("ERROR: default sendRuntimeMessage() called", args);
+		// the controller this page runs if it takes control from the worker,
+		// which only the popup window does, not the menu
+	localController = null;
+		// calls the api of whichever context's controller holds control.  only
+		// the popup window has one, and only its code paths use it.
+	controller = null;
 
 
 	constructor(
@@ -190,6 +196,13 @@ export default class App extends React.Component {
 				// the MRU key from the shortcut won't automatically switch
 				// to the first result.
 			this.gotMRUKey = !this.openedForSearch;
+
+				// the menu mustn't create one of these.  connecting an ipc
+				// channel reaches every other page that has one of the same
+				// name, and each of those drops its channel to the worker for
+				// the new one.  so the menu opening would leave the hidden
+				// popup page's calls going to the menu, which never answers.
+			this.controller = createControllerClient(() => this.localController);
 			this.getActiveTab(true)
 				.then((activeTab) => this.popupTabID = activeTab?.id);
 
@@ -275,11 +288,8 @@ export default class App extends React.Component {
 			this.watchResolution();
 
 				// this page's controller sits idle until the worker dies, and
-				// then this page takes control and runs it.  its sendMessage
-				// function will trigger a local event when the popup has
-				// control or call runtime.sendMessage() when the background
-				// has control.
-			({ sendMessage: this.sendRuntimeMessage } = startController({
+				// then this page takes control and runs it
+			this.localController = startController({
 					// once this page has control, its controller reaches the
 					// popup by calling it directly.  this page is the popup, so
 					// it's always connected, and it never sees the menu.
@@ -298,7 +308,7 @@ export default class App extends React.Component {
 						return Promise.resolve(true);
 					},
 				},
-			}));
+			});
 		}
 
 		window.addEventListener("unload", () => {
@@ -764,12 +774,12 @@ export default class App extends React.Component {
 
 		// the user picked this tab, so add it to recents now instead of waiting
 		// for the dwell time, or quickly switching away would drop it.  the menu
-		// may not survive long enough to send this, and doesn't have a
-		// sendRuntimeMessage, so the background flushes when its port disconnects.
+		// may not survive long enough to send this, so the background flushes
+		// when its port disconnects.
 	executeAddTab()
 	{
 		if (this.props.isPopup) {
-			this.sendMessage("executeAddTab");
+			this.controller.flushAddTab();
 		}
 	}
 
@@ -824,7 +834,7 @@ export default class App extends React.Component {
 			if (stopNavigatingRecents) {
 					// change the flag before focusing the tab, so that its
 					// activation event will get tracked
-				await this.sendMessage("stopNavigatingRecents");
+				await this.controller?.stopNavigatingRecents();
 			}
 
 				// focusing the tab's window blurs the popup, which closes it
@@ -1057,7 +1067,7 @@ export default class App extends React.Component {
 		} else {
 				// since we're in a popup, get the active tab from the
 				// background, which recorded it before opening this window
-			return this.sendMessage("getActiveTab");
+			return this.controller.getActiveTab();
 		}
 	}
 
@@ -1307,16 +1317,6 @@ export default class App extends React.Component {
 	}
 
 
-	sendMessage(
-		message,
-		payload,
-		local = true)
-	{
-			// return the result so that our caller can await it
-		return this.sendRuntimeMessage(message, payload, local);
-	}
-
-
 	handleListRef = handleRef("resultsList", this);
 
 
@@ -1405,7 +1405,7 @@ export default class App extends React.Component {
 						// so tell the background to change its state so that
 						// when the popup closes, the current tab's activation
 						// will be detected
-					this.sendMessage("stopNavigatingRecents");
+					this.controller?.stopNavigatingRecents();
 
 						// pass true for closedByEsc so that the background
 						// doesn't interpret a quick open and close as a
@@ -1416,7 +1416,7 @@ export default class App extends React.Component {
 						// tell the background to add the newly focused tab
 						// to recents immediately so the user could quickly
 						// switch to another tab while keeping recents correct
-					this.sendMessage("executeAddTab");
+					this.controller?.flushAddTab();
 				} else {
 					await this.openItem(selectedItem);
 				}

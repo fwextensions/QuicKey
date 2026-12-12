@@ -17,7 +17,7 @@ Every step is a refactor. Behavior shouldn't change, and each step leaves
 | 1 | Settings through `storage.onChanged` | done on `claude/controller-refactor`, tested but not yet run in Chrome |
 | 2 | One controller object and `popupLink` | done, not yet run in Chrome |
 | 3 | Controller calls the popup through `popupApi` | done, not yet run in Chrome |
-| 4 | Popup calls the controller over `ipc` | not started |
+| 4 | Popup calls the controller over `ipc` | done, not yet run in Chrome |
 | 5 | Hand state over when control changes | not started |
 | 6 | Split `commandHandlers.js` | not started |
 | 7 | Cleanup | not started |
@@ -33,10 +33,10 @@ old branch as a reference:
 |---|---|---|
 | 38e530d | tests that pin down the messaging behavior | port the tests |
 | 5de980b | `createController()` and `popupLink` | `popupLink` ported; the factory wasn't, see the controller section |
-| 82b325e | `popupApi` object in the popup | port |
-| eba5b67 | `bindApi()`, `createControllerClient()` | port |
+| 82b325e | `popupApi` object in the popup | ported |
+| eba5b67 | `bindApi()`, `createControllerClient()` | ported |
 | 6227adb | settings from `storage.onChanged` | redone here as step 1 |
-| f1bfba1 | controller interface over `ipc` | port, without `reopenPopup` |
+| f1bfba1 | controller interface over `ipc` | ported, without `reopenPopup` |
 
 Three things from that branch no longer apply. `dev` removed `reopenPopup`
 (317b80f), fixed the undefined `warn()` in `app.jsx`, and added its own
@@ -242,11 +242,26 @@ export function bindApi(names, getLocal, callRemote)
 
 `popup/popup-window.js` becomes a `bindApi()` call too.
 
-The worker connects the `controller` channel when `background.js` loads, so
-that it's up when a popup opens. It registers the `api` as the receiver only
-once it holds control, and `ipc` queues calls until then. Every remote call
-comes from the popup and goes to the worker, because if the popup doesn't
-hold control, the worker does.
+The worker connects the `controller` channel and registers the `api` as its
+receiver when `background.js` loads. Every remote call comes from the popup
+and goes to the worker, because if the popup doesn't hold control, the worker
+does. Two rules follow from how `ipc` works.
+
+- **Only the popup window's page creates a client.** The menu runs the same
+  `App`, but it must not connect the `controller` channel. A connect reaches
+  every other page that has a channel of that name, and each of those drops
+  its existing channel for the new port. The menu opening would leave the
+  hidden popup page's calls going to the menu, which never answers.
+- **The worker answers from load, not from when it takes control.** The
+  October design held the answer until the worker had control. But a call
+  only reaches a worker that isn't the holder when the popup made it in the
+  moment after a worker died and before the popup took over. That call wakes
+  a new worker, which then waits for control behind the popup. Holding the
+  answer would leave the popup waiting until it closed. A fresh controller's
+  answer, a null `activeTab`, is what the old runtime message gave.
+
+When a channel drops during a call, `ipc` resolves the call with an `Error`
+object. The client turns that into no answer.
 
 ### Transports after step 4
 
@@ -425,7 +440,9 @@ Port eba5b67 and f1bfba1, without `reopenPopup`. Add `bindApi()` and
 with `bindApi()`.
 
 Tests: a popup that holds control calls its own controller. One that doesn't
-makes an `ipc` call. The worker only answers once it holds control.
+makes an `ipc` call. The worker answers from its controller's state, and
+answers even before it holds control. A call dropped with its channel gives
+no answer.
 
 ### Step 5: hand state over
 
@@ -444,10 +461,13 @@ visibility, since that's where the resync code is.
 
 ### Step 7: cleanup
 
-Remove the commented-out `startingUp` and `onCommandListener` blocks in the
-handler modules, and the stale "double-press of alt-Q" comment in
-`background.js`. The shortcut has been the menu's alt-E since the popup
-existed.
+Remove the commented-out `onCommandListener` block in `commandHandlers.js`,
+and the stale "double-press of alt-Q" comment in `background.js`. The
+shortcut has been the menu's alt-E since the popup existed.
+
+Nothing sends runtime messages after step 4, so `sw.js` no longer needs to
+cache `runtime.onMessage`. Removing it touches the event lists in three
+`sw` test files.
 
 
 ## Risks and open questions
@@ -456,9 +476,18 @@ existed.
   wakes the worker for every storage write, including the popup's writes
   while it holds control. Tab events already wake it at those moments, so
   this shouldn't add wake-ups in practice. It hasn't been measured in Chrome.
-- **`ipc` broadcast.** A `controller` channel is only safe while one context
-  receives on it. The worker is the only receiver in this design. A test with
-  both contexts alive should cover it.
+- **`tabCount` and `colorScheme` are connected by both pages.** `app.jsx`
+  connects `tabCount` at module level and `monitor-color-scheme.js` connects
+  `colorScheme`, in the menu as well as the popup. By the rule above, opening
+  the menu while the hidden popup page exists should replace the popup
+  page's channel to the worker with one to the menu, and its later calls on
+  those channels would go nowhere until the worker restarts. This comes from
+  reading `lib/ipc.js`, and hasn't been seen in Chrome. Both calls are
+  fire-and-forget, so a failure would only show as a stale badge count or
+  toolbar icon color.
+- **A call in the gap between holders.** A popup call made just as the worker
+  dies can still be lost if the port's disconnect hasn't been delivered yet.
+  The same has always been true of the `popup-window` calls.
 - **Receivers registered at import time.** `toolbar-icon.js` registers its
   `colorScheme` and `tabCount` receivers when the module loads, in every
   context that imports it, the popup included. Moving them into `start()`

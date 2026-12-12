@@ -14,6 +14,8 @@ import handleStartup from "@/background/startup";
 import checkMenuPick from "@/background/check-menu-pick";
 import log from "@/background/persistent-log";
 import { startController } from "@/shared/controller";
+import { ControllerChannel } from "@/shared/controller-api";
+import { connect } from "@/lib/ipc";
 
 if (globalThis.DEBUG) {
 	globalThis.printTabs = recentTabs.print;
@@ -91,6 +93,13 @@ console.error("==== popupLink.notify()", error.message);
 
 const controller = startController({ popupLink });
 const { state } = controller;
+	// the popup calls the controller's api over this channel when it doesn't
+	// hold control itself, which means this worker does, or is about to.  the
+	// one exception is a call made in the moment after a worker dies and
+	// before the popup takes over.  that call wakes a new worker, which
+	// answers from its fresh state.  holding the answer until this worker
+	// had control would leave the popup waiting until it closed.
+connect(ControllerChannel).receive(controller.api);
 
 
 	// Chrome fires this well before the session is restored.  Measured on a

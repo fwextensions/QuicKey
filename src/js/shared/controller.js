@@ -1,16 +1,19 @@
 import control from "@/shared/control";
 import state from "@/shared/state";
 import { addTab } from "@/shared/addTab";
-import { MessageTarget } from "@/shared/eventController";
 import initTabEvents from "@/shared/tabEventHandlers";
 import initCommands, { toggleRecentTabs } from "@/shared/commandHandlers";
 
-	// the methods the popup calls on whichever context holds control.  each
-	// takes a single payload object.
+	// the methods the popup calls on whichever context holds control, through
+	// createControllerClient().  add any new ones to ControllerApiNames in
+	// controller-api.js.  a call that comes over ipc gets its channel as an
+	// extra last argument, so don't rely on an argument being undefined.
 const api = {
 	getActiveTab: () => state.activeTab,
 
-	executeAddTab: () => {
+		// the user picked a tab, so add it to recents now instead of waiting
+		// for the dwell time
+	flushAddTab: () => {
 		addTab.flush();
 	},
 
@@ -33,36 +36,22 @@ const api = {
 	//     else the popup.  returns a promise for whether it was delivered.
 	//
 	// returns the controller: its state, the api the popup calls, and
-	// sendMessage(), which the popup uses to call that api in whichever
-	// context holds control.
+	// toggleRecentTabs().
 export function startController({
 	popupLink })
 {
-	const runtimeMessage = new MessageTarget();
 		// each init function adds its module's listeners, which are gated on
 		// control, and can return a function to call once this context holds it
 	const startFuncs = [initTabEvents, initCommands]
 		.map((init) => init({ popupLink }));
 
-	function handleMessage(
-		{ message, ...payload },
-		sender,
-		sendResponse)
-	{
-		if (Object.hasOwn(api, message)) {
-			sendResponse(api[message](payload));
-		}
-	}
-
 	control.claimWhenAvailable(() => {
 		startFuncs.forEach((start) => typeof start === "function" && start());
-		runtimeMessage.addListener(handleMessage);
 	});
 
 	return {
 		state,
 		api,
 		toggleRecentTabs,
-		sendMessage: runtimeMessage.sendMessage,
 	};
 }
