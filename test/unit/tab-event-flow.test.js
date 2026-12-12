@@ -62,7 +62,7 @@ async function mruTabIDs()
 }
 
 
-let sendMessage;
+let controller;
 
 
 beforeEach(async () => {
@@ -80,7 +80,7 @@ beforeEach(async () => {
 	await createContext("/background.html", async () => {
 		const { startController } = await import("@/shared/controller");
 
-		({ sendMessage } = startController({ popupLink: createPopupLinkFake() }));
+		controller = startController({ popupLink: createPopupLinkFake() });
 	});
 
 	await flush();
@@ -130,7 +130,7 @@ describe("tab activity drives the persisted MRU order", () => {
 	it("keeps a tab picked in the popup when the user quickly switches away", async () => {
 		await chrome.tabs.update(2, { active: true });
 		await flush(100);
-		await sendMessage("executeAddTab", {}, true);
+		controller.api.flushAddTab();
 		await flush();
 		await chrome.tabs.update(3, { active: true });
 		await flush(Dwell);

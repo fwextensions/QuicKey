@@ -1,5 +1,16 @@
-import { describe, it, expect, vi } from "vitest";
-import { createApiDispatcher } from "@/shared/api";
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { createApiDispatcher, bindApi } from "@/shared/api";
+import control from "@/shared/control";
+
+vi.mock("@/shared/control", () => ({
+	default: { isHeld: vi.fn(() => false) },
+}));
+
+
+beforeEach(() => {
+	vi.clearAllMocks();
+	control.isHeld.mockReturnValue(false);
+});
 
 
 describe("createApiDispatcher", () => {
@@ -17,5 +28,40 @@ describe("createApiDispatcher", () => {
 		expect(dispatch({ message: "toString" })).toBeUndefined();
 		expect(dispatch("closedByEsc")).toBeUndefined();
 		expect(dispatch()).toBeUndefined();
+	});
+});
+
+
+describe("bindApi", () => {
+	const local = { add: vi.fn((a, b) => a + b) };
+	const callRemote = vi.fn(() => Promise.resolve("remote"));
+
+	it("calls the local implementation when this context holds control", async () => {
+		control.isHeld.mockReturnValue(true);
+
+		const api = bindApi(["add"], () => local, callRemote);
+
+		expect(await api.add(1, 2)).toBe(3);
+		expect(callRemote).not.toHaveBeenCalled();
+	});
+
+	it("calls the remote one when it doesn't", async () => {
+		const api = bindApi(["add"], () => local, callRemote);
+
+		expect(await api.add(1, 2)).toBe("remote");
+		expect(callRemote).toHaveBeenCalledExactlyOnceWith("add", 1, 2);
+		expect(local.add).not.toHaveBeenCalled();
+	});
+
+	it("always calls the remote one when there's no local implementation", async () => {
+		control.isHeld.mockReturnValue(true);
+
+		const api = bindApi(["add"], undefined, callRemote);
+
+		expect(await api.add(1, 2)).toBe("remote");
+	});
+
+	it("only has the methods it was given", () => {
+		expect(Object.keys(bindApi(["a", "b"], null, callRemote))).toEqual(["a", "b"]);
 	});
 });
