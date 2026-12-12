@@ -20,6 +20,7 @@ import handleRef from "@/lib/handle-ref";
 import copyTextToClipboard from "@/lib/copy-to-clipboard";
 import { connect } from "@/lib/ipc";
 import { startController } from "@/shared/controller";
+import { createApiDispatcher } from "@/shared/api";
 import control from "@/shared/control";
 import recentTabs from "@/background/recent-tabs";
 import storage from "@/background/quickey-storage";
@@ -242,8 +243,7 @@ export default class App extends React.Component {
 						// telling us to move the selection to the next tab and
 						// focus it, since the timing on getting a real message
 						// from the background after opening is tricky
-					return this.onMessage({
-						message: "modifySelected",
+					return this.popupApi.modifySelected({
 						navigatingRecents: true,
 						direction: 1
 					});
@@ -1450,86 +1450,93 @@ export default class App extends React.Component {
 	};
 
 
-	onMessage = async ({
-		message,
-		...payload}) =>
+		// the methods the controller calls on this page, either through the
+		// port, or directly, when this page holds control.  each takes a single
+		// payload object.
+	popupApi = {
+		modifySelected: async ({
+			navigatingRecents,
+			direction,
+			screenTab}) =>
+		{
+			if (navigatingRecents) {
+				this.navigatingRecents = true;
+
+				if (!this.visible) {
+						// keep the popup on the monitor of the window the
+						// navigation started in, rather than following each
+						// tab it previews from one monitor to another
+					this.recentsScreenTab = screenTab;
+
+						// show the window first, since that resets the
+						// selected state to -1
+					await this.showWindow({ focusSearch: false, activeTab: null, screenTab });
+
+						// set selected based on the direction so that
+						// when modifySelected() is called below, the
+						// direction delta will end up selecting the
+						// correct item: 0 for switch to next, 1 for
+						// switch to previous.  item 0 will be the
+						// current tab if we're opening the popup for
+						// the first time during a navigation flow.
+					await this.setSelectedIndex(direction == 1 ? 0 : 1, true);
+				} else if (!this.recentsScreenTab) {
+						// the popup was just created for this navigation, so
+						// the background recorded the tab it was opened from
+					this.recentsScreenTab = await this.getActiveTab();
+				}
+
+				this.updateMRUModifier(direction);
+
+				const index = await this.modifySelected(direction, true);
+
+				await this.focusTab(this.state.matchingItems[index]);
+				await this.showPopupWindow(null, this.recentsScreenTab);
+			} else {
+				this.updateMRUModifier();
+				await this.modifySelected(direction, true);
+			}
+		},
+
+		tabActivated: () =>
+		{
+				// ignore the event when the window is hidden, since
+				// showWindow() reloads the tabs anyway, and reloading on
+				// every tab switch while hidden wastes a lot of work
+			if (!this.navigatingRecents && this.visible) {
+					// loadTabs() calls loadPromisedItems() with a forced
+					// reload, so it'll trigger a render with the new items
+				this.loadTabs();
+			}
+		},
+
+		showWindow: (payload) => this.showWindow(payload),
+
+		stopNavigatingRecents: () =>
+		{
+			this.navigatingRecents = false;
+		},
+	};
+
+
+	dispatchMessage = createApiDispatcher(this.popupApi);
+
+
+		// every message from the controller comes through here, whether it's
+		// from the port or from this page's own controller
+	onMessage = async (
+		message) =>
 	{
-			// the port and event controller listeners are added in
-			// componentDidMount(), before updateSettings() has replaced the
-			// defaults, which have no shortcutsByID.  a modifySelected that
-			// arrives in that gap, from a shortcut pressed as the popup opens,
-			// would throw in updateMRUModifier() and drop the press.  once the
-			// settings are in, this waits only a microtask, and messages are
-			// still handled in the order they arrive.
+			// the listeners are added in componentDidMount(), before
+			// updateSettings() has replaced the defaults, which have no
+			// shortcutsByID.  a modifySelected that arrives in that gap, from a
+			// shortcut pressed as the popup opens, would throw in
+			// updateMRUModifier() and drop the press.  once the settings are
+			// in, this waits only a microtask, and messages are still handled
+			// in the order they arrive.
 		await this.settingsPromise;
 
-		switch (message) {
-			case "modifySelected":
-				const {navigatingRecents, direction, screenTab} = payload;
-
-				if (navigatingRecents) {
-					this.navigatingRecents = true;
-
-					if (!this.visible) {
-							// keep the popup on the monitor of the window the
-							// navigation started in, rather than following each
-							// tab it previews from one monitor to another
-						this.recentsScreenTab = screenTab;
-
-							// show the window first, since that resets the
-							// selected state to -1
-						await this.showWindow({ focusSearch: false, activeTab: null, screenTab });
-
-							// set selected based on the direction so that
-							// when modifySelected() is called below, the
-							// direction delta will end up selecting the
-							// correct item: 0 for switch to next, 1 for
-							// switch to previous.  item 0 will be the
-							// current tab if we're opening the popup for
-							// the first time during a navigation flow.
-						await this.setSelectedIndex(direction == 1 ? 0 : 1, true);
-					} else if (!this.recentsScreenTab) {
-							// the popup was just created for this navigation, so
-							// the background recorded the tab it was opened from
-						this.recentsScreenTab = await this.getActiveTab();
-					}
-
-					this.updateMRUModifier(direction);
-
-					const index = await this.modifySelected(direction, true);
-
-					await this.focusTab(this.state.matchingItems[index]);
-					await this.showPopupWindow(null, this.recentsScreenTab);
-				} else {
-					this.updateMRUModifier();
-					await this.modifySelected(direction, true);
-				}
-				break;
-
-			case "tabActivated":
-					// ignore the event when the window is hidden, since
-					// showWindow() reloads the tabs anyway, and reloading on
-					// every tab switch while hidden wastes a lot of work
-				if (!this.navigatingRecents && this.visible) {
-						// loadTabs() calls loadPromisedItems() with a forced
-						// reload, so it'll trigger a render with the new items
-					this.loadTabs();
-				}
-				break;
-
-			case "showWindow":
-				await this.showWindow(payload);
-				break;
-
-			case "stopNavigatingRecents":
-				this.navigatingRecents = false;
-				break;
-
-			case "focusSearch":
-				this.gotMRUKey = false;
-				this.tabsPromise.then(() => this.setState({ selected: -1 }));
-				break;
-		}
+		return this.dispatchMessage(message);
 	};
 
 

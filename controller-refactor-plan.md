@@ -16,7 +16,7 @@ Every step is a refactor. Behavior shouldn't change, and each step leaves
 |---|---|---|
 | 1 | Settings through `storage.onChanged` | done on `claude/controller-refactor`, tested but not yet run in Chrome |
 | 2 | One controller object and `popupLink` | done, not yet run in Chrome |
-| 3 | Controller calls the popup through `popupApi` | not started |
+| 3 | Controller calls the popup through `popupApi` | done, not yet run in Chrome |
 | 4 | Popup calls the controller over `ipc` | not started |
 | 5 | Hand state over when control changes | not started |
 | 6 | Split `commandHandlers.js` | not started |
