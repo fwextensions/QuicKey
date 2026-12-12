@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { resetContexts, createContext } from "../support/context";
+import { createPopupLinkFake } from "../support/popup-link";
 
 	// browser tab activity flowing through the whole real pipeline: the
 	// stateful chrome fake fires the events, controlledEvent gates them on
@@ -77,9 +78,9 @@ beforeEach(async () => {
 	});
 
 	await createContext("/background.html", async () => {
-		const initEventController = (await import("@/shared/eventController")).default;
+		const { startController } = await import("@/shared/controller");
 
-		sendMessage = initEventController({ sendPopupMessage: vi.fn(), ports: {} });
+		({ sendMessage } = startController({ popupLink: createPopupLinkFake() }));
 	});
 
 	await flush();

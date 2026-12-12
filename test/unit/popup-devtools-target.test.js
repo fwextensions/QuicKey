@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createContext, resetContexts } from "../support/context";
+import { createPopupLinkFake } from "../support/popup-link";
 import popupWindow from "@/background/popup-window";
 
 // a focused, undocked devtools window has no active tab, so the popup has to be
@@ -57,14 +58,14 @@ async function flush()
 
 async function openPopup({ isOpen, tabs = [], getLastFocused })
 {
-	const sendPopupMessage = vi.fn();
+	const popupLink = createPopupLinkFake();
 
 	popupWindow.isOpen.mockResolvedValue(isOpen);
 
 	await createContext("/background.html", async () => {
-		const initEventController = (await import("@/shared/eventController")).default;
+		const { startController } = await import("@/shared/controller");
 
-		return initEventController({ sendPopupMessage, ports: {} });
+		return startController({ popupLink });
 	});
 	await flush();
 
@@ -75,7 +76,7 @@ async function openPopup({ isOpen, tabs = [], getLastFocused })
 	chrome.commands.onCommand.dispatch(OpenPopupCommand);
 	await flush();
 
-	return { sendPopupMessage, lastFocused };
+	return { sendPopupMessage: popupLink.notify, lastFocused };
 }
 
 beforeEach(() => {

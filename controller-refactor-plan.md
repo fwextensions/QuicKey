@@ -15,7 +15,7 @@ Every step is a refactor. Behavior shouldn't change, and each step leaves
 | Step | What | State |
 |---|---|---|
 | 1 | Settings through `storage.onChanged` | done on `claude/controller-refactor`, tested but not yet run in Chrome |
-| 2 | One controller object owns the state | not started |
+| 2 | One controller object and `popupLink` | done, not yet run in Chrome |
 | 3 | Controller calls the popup through `popupApi` | not started |
 | 4 | Popup calls the controller over `ipc` | not started |
 | 5 | Hand state over when control changes | not started |
@@ -32,7 +32,7 @@ old branch as a reference:
 | Old commit | What it did | Reuse |
 |---|---|---|
 | 38e530d | tests that pin down the messaging behavior | port the tests |
-| 5de980b | `createController()` and `popupLink` | port, keeping `settingsLoaded` |
+| 5de980b | `createController()` and `popupLink` | `popupLink` ported; the factory wasn't, see the controller section |
 | 82b325e | `popupApi` object in the popup | port |
 | eba5b67 | `bindApi()`, `createControllerClient()` | port |
 | 6227adb | settings from `storage.onChanged` | redone here as step 1 |
@@ -136,38 +136,37 @@ dummy object that only exists to make `if (ports.popup)` true.
 
 ### The controller
 
-A factory in `src/js/shared/controller.js`. The worker and the popup page each
-create one. Only the context that holds the control lock runs it.
+`startController({ popupLink })` in `src/js/shared/controller.js`. The worker
+and the popup page each call it once. It sets up the two handler modules,
+claims control, and returns the controller: its `state`, the `api` the popup
+calls, and `toggleRecentTabs()`. Only the context that holds the control lock
+acts on events.
 
 ```js
-export function createController({ popupLink })
-{
-	const state = {
-		startingUp: false,
-		activeTab: null,
-		navigatingRecents: false,
-		navigateRecentsWithPopup: false,
-		currentWindowLimitRecents: false,
-	};
+const controller = startController({ popupLink });
 
-	// ...the handlers from commandHandlers.js and tabEventHandlers.js, closed
-	// over state and popupLink...
-
-	return {
-			// add the chrome listeners.  they're gated on control.
-		listen() {},
-			// called once this context holds control
-		start() {},
-			// what the popup calls
-		api: {
-			getActiveTab: () => state.activeTab,
-			stopNavigatingRecents() { state.navigatingRecents = false; },
-			flushAddTab: () => addTab.flush(),
-		},
-		state,
-	};
-}
+controller.state		// startingUp, activeTab, navigatingRecents, and
+				// copies of the two settings commands depend on
+controller.api			// getActiveTab(), flushAddTab(), stopNavigatingRecents()
+controller.toggleRecentTabs()
 ```
+
+The first plan made this a `createController()` factory that closed over all
+of the handlers' state. This version doesn't. The handler functions stay at
+module level in `commandHandlers.js` and `tabEventHandlers.js`, and the state
+that more than one module needs stays in `state.js`. There are three reasons.
+
+- Wrapping the handlers in a factory re-indents all of `commandHandlers.js`.
+  That's what made the October branch unmergeable, and `dev` changes that
+  file most weeks.
+- Each context already gets its own module graph, so module-level state is
+  already one copy per controller.
+- Four test files import `toggleRecentTabs` or mock `addTab` at module
+  level, and keep working.
+
+Variables that only one module uses, like the command queues and `menuOpen`,
+stay private to that module. Step 6 is the time to revisit this, since it
+splits `commandHandlers.js` anyway.
 
 `popupLink` is how the controller reaches the popup or the menu. It replaces
 `ports` and `sendPopupMessage`:
@@ -186,10 +185,9 @@ builds it around its own `App`, which removes the `ports: { popup: {} }`
 dummy. `openPopupWindow()` checks the boolean from `notify()` instead of
 treating any return value as an error.
 
-The controller has to keep `dev`'s `settingsLoaded` gate. On a cold start the
+The controller keeps `dev`'s `settingsLoaded` gate. On a cold start the
 command that woke the worker runs before a settings read can finish, so
-recents commands wait on that promise. The old branch's controller only read
-the settings in `start()` and would bring back the bug that 78f9d0b fixed.
+recents commands wait on that promise.
 
 ### Settings
 
@@ -403,15 +401,15 @@ it takes control after a change, and doesn't when nothing changed.
 
 ### Step 2: one controller object
 
-Port 5de980b. Move `state.js` and the module variables of both handler
-modules into `createController()`. Add `popupLink`. Keep `settingsLoaded`,
-and load the settings in the worker when the controller is created, as
-`init()` does today. Transport stays as it is, with `eventController.js`
-reduced to `MessageTarget` over the controller.
+Add `startController()` and `popupLink`, as described above. Replace
+`handlePopupMessage()` with the controller's `api` object. Move
+`currentWindowLimitRecents` into `state.js` next to the other mirrored
+setting. Transport stays as it is, with `eventController.js` reduced to
+`MessageTarget`.
 
-Tests: `controller.test.js`, which builds one controller with a scripted
-`popupLink` and drives open, navigate and toggle without the multi-context
-harness.
+Tests: `background-popup-link.test.js` loads the real `background.js` and
+checks that the controller's messages go over the popup's port, go to the
+menu when it's open, and close the popup when they can't be delivered.
 
 ### Step 3: `popupApi`
 

@@ -1,8 +1,8 @@
 import control from "@/shared/control";
-import initTabEvents from "@/shared/tabEventHandlers";
-import initCommandEvents from "@/shared/commandHandlers";
 
-class MessageTarget extends EventTarget {
+	// how the popup's messages reach the controller: as a local event when the
+	// popup itself holds control, or else as a runtime message
+export class MessageTarget extends EventTarget {
 	static Name = "RuntimeMessage";
 
 	constructor()
@@ -70,27 +70,4 @@ class MessageTarget extends EventTarget {
 			return chrome.runtime.sendMessage(messageBody);
 		}
 	}
-}
-
-export default function initEventController(
-	context)
-{
-	const runtimeMessage = new MessageTarget();
-	const innerContext = {
-		...context,
-		runtimeMessage,
-	};
-	const initFuncs = [
-		initTabEvents,
-		initCommandEvents
-	];
-		// initFuncs can optionally return a function that will be called after
-		// this process takes control
-	const controlHeldFuncs = initFuncs.map((func) => func(innerContext));
-
-	control.claimWhenAvailable(() => {
-		controlHeldFuncs.forEach((func) => typeof func === "function" && func(innerContext));
-	});
-
-	return runtimeMessage.sendMessage;
 }
