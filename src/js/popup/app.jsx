@@ -7,6 +7,7 @@ import Banner from "./banner";
 import OptionsButton from "./options-button";
 import { connectPopupWindow } from "./popup-window";
 import switchToTab from "./switch-to-tab";
+import moveTabNextTo from "./move-tab";
 import scoreItems from "./score/score-items";
 import initTabs from "./data/init-tabs";
 import getBookmarks from "./data/get-bookmarks";
@@ -915,74 +916,34 @@ export default class App extends React.Component {
 	};
 
 
-	moveTab(
+	async moveTab(
 		tab,
 		direction,
 		unsuspend)
 	{
 			// get the current active tab, in case the user had closed the
 			// previously active tab
-		this.getActiveTab()
-			.then(activeTab => {
-					// if the active tab is at 0, and we want to move
-					// another tab to the left of it, force that index
-					// to be 0, which shifts the active tab to index: 1
-				let index = Math.max(0, activeTab.index + direction);
+		const activeTab = await this.getActiveTab();
+		const movedTab = await moveTabNextTo(tab, direction, activeTab);
 
-				if (tab.windowId == activeTab.windowId) {
-					if (index == tab.index) {
-							// the tab's already where the user is trying to
-							// move it, so do nothing
-						return;
-					} else if ((tab.index < activeTab.index && direction > 0) ||
-							(tab.index > activeTab.index && direction < 0)) {
-							// the moved tab is in the same window and is to
-							// the left of the active one and the user wants
-							// to move it to the right, or the tab is to the
-							// right and they want to move it to the the
-							// left, so just set index to the active tab's
-							// position, since removing the moved tab will
-							// shift the active one's index to the left
-							// before the moved one is re-inserted
-						index = activeTab.index;
-					}
-				} else if (direction < 0) {
-						// the user wants to move a tab from another window
-						// to the active tab's left, so use its index, which
-						// will shift it to the right of the moved tab
-					index = activeTab.index;
-				}
+		if (!movedTab) {
+				// the tab's already where the user is trying to move it
+			return;
+		}
 
-				return chrome.tabs.move(tab.id, {
-					windowId: activeTab.windowId,
-					index: index
-				});
-			})
-			.then(movedTab => {
-				if (Array.isArray(movedTab)) {
-						// annoyingly, this is returned as an array in FF
-					movedTab = movedTab[0];
-				}
+			// use movedTab, since the tab reference we had to it from before
+			// is likely stale, or for a closed tab, has no ID.  we also have to
+			// call addURLs() on this new tab reference so it gets the
+			// unsuspendURL added to it if necessary, so that unsuspending it
+			// will work.
+		addURLs(movedTab);
+		this.focusTab(movedTab, unsuspend);
+		this.props.tracker.event(this.state.query.length ? "tabs" : "recents",
+			"move-" + (direction > 0 ? "right" : "left"));
 
-					// use the movedTab from this callback, since
-					// the tab reference we had to it from before is
-					// likely stale.  we also have to call addURLs()
-					// on this new tab reference so it gets the
-					// unsuspendURL added to it if necessary, so that
-					// unsuspending it will work.
-				addURLs(movedTab);
-				this.focusTab(movedTab, unsuspend);
-				this.props.tracker.event(this.state.query.length ? "tabs" : "recents",
-					"move-" + (direction ? "right" : "left"));
-
-					// focusing the tab doesn't close the menu in FF, so
-					// close it explicitly just in case
-				this.closeWindow(false, undefined, "move");
-
-// TODO: this is only needed if we don't focus the tab after moving it
-//					return this.loadTabs()
-//						.then(() => this.setState({ selected }));
-			});
+			// focusing the tab doesn't close the menu in FF, so close it
+			// explicitly just in case
+		this.closeWindow(false, undefined, "move");
 	}
 
 
