@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { resetContexts, createContext } from "../support/context";
 import popupWindow from "@/background/popup-window";
 import settings from "@/background/settings";
+import toolbarIcon from "@/background/toolbar-icon";
 
 	// the full worker/popup coordination story, driven through the real
 	// eventController graph (control, controlledEvent, tabEventHandlers,
@@ -234,11 +235,96 @@ describe("worker and popup", () => {
 });
 
 
+	// save a change to the settings the way the options page does, through
+	// settings.set(), which writes them to storage.  the settings module is
+	// mocked here, so have it return the changed settings from then on, and
+	// write the change to storage directly.  returns a function that puts the
+	// mock back.
+async function changeSettings(
+	changes)
+{
+	const { data } = await chrome.storage.local.get("data");
+	const changed = { ...DefaultSettings, ...changes };
+
+	settings.get.mockImplementation(() => Promise.resolve(changed));
+	await chrome.storage.local.set({
+		data: { ...data, settings: { ...data.settings, ...changes } }
+	});
+	await flush();
+
+	return () => settings.get.mockImplementation(() => Promise.resolve(DefaultSettings));
+}
+
+
+describe("settings changed on the options page", () => {
+	it("are applied once, by the context that holds control", async () => {
+		const worker = await loadContext("/background.html");
+
+		await flush();
+
+		const popup = await loadContext("/popup.html");
+
+		await flush();
+
+		expect(worker.modules.control.isHeld()).toBe(true);
+		expect(popup.modules.control.isHeld()).toBe(false);
+		toolbarIcon.showTabCount.mockClear();
+
+		const restoreSettings = await changeSettings({ showTabCount: true });
+
+		try {
+			expect(toolbarIcon.showTabCount).toHaveBeenCalledExactlyOnceWith(true);
+		} finally {
+			restoreSettings();
+		}
+	});
+
+	it("close the popup when the hide behavior changes", async () => {
+		await loadContext("/background.html");
+		await flush();
+
+		const restoreSettings = await changeSettings({ hidePopupBehavior: "tab" });
+
+		try {
+				// the real setter closes the popup, where loadHideBehavior()
+				// doesn't, so a change has to go through the setter
+			expect(popupWindow.hideBehavior).toBe("tab");
+			expect(popupWindow.loadHideBehavior).not.toHaveBeenCalledWith("tab");
+		} finally {
+			restoreSettings();
+			popupWindow.hideBehavior = "behind";
+		}
+	});
+
+	it("are left alone by a storage write that doesn't change them", async () => {
+		await loadContext("/background.html");
+		await flush();
+		toolbarIcon.showTabCount.mockClear();
+		popupWindow.loadHideBehavior.mockClear();
+		popupWindow.hideBehavior = "untouched";
+
+		try {
+			const { data } = await chrome.storage.local.get("data");
+
+			await chrome.storage.local.set({ data: { ...data, lastQuery: "abc" } });
+			await chrome.storage.local.set({ lastSavedFrom: "/popup.html" });
+			await flush();
+
+			expect(toolbarIcon.showTabCount).not.toHaveBeenCalled();
+			expect(popupWindow.hideBehavior).toBe("untouched");
+		} finally {
+			popupWindow.hideBehavior = "behind";
+		}
+	});
+});
+
+
 describe("settings changed while the popup holds control", () => {
 		// on macOS, switching hidePopupBehavior to minimize was ignored the
-		// first time: the popup held control and handled the settingChanged,
-		// then closed itself, handing control back to a worker that had read
-		// the settings before the change and never heard about it
+		// first time: the popup held control and applied the change, then
+		// closed itself, handing control back to a worker that had read the
+		// settings before the change and didn't apply it, since it wasn't
+		// the holder
 	async function popupInControlWithWaitingWorker()
 	{
 		const oldWorker = await loadContext("/background.html");
@@ -267,14 +353,11 @@ describe("settings changed while the popup holds control", () => {
 
 	it("the worker rereads the settings when it takes control after missing a change", async () => {
 		const { popup, worker } = await popupInControlWithWaitingWorker();
-		const changed = { ...DefaultSettings, hidePopupBehavior: "minimize" };
-
-		settings.get.mockImplementation(() => Promise.resolve(changed));
+		const restoreSettings = await changeSettings({ hidePopupBehavior: "minimize" });
 
 		try {
-			chrome.runtime.onMessage.dispatch({ message: "settingChanged",
-				key: "hidePopupBehavior", value: "minimize" }, {}, () => {});
-			await flush();
+				// the popup holds control, so it applied the change
+			expect(popupWindow.hideBehavior).toBe("minimize");
 
 				// the popup closes itself after a hidePopupBehavior change.  reset
 				// the shared mock, so only the worker can set it back.
@@ -285,7 +368,7 @@ describe("settings changed while the popup holds control", () => {
 			expect(worker.modules.control.isHeld()).toBe(true);
 			expect(popupWindow.hideBehavior).toBe("minimize");
 		} finally {
-			settings.get.mockImplementation(() => Promise.resolve(DefaultSettings));
+			restoreSettings();
 			popupWindow.hideBehavior = "behind";
 		}
 	});
@@ -322,6 +405,12 @@ describe("settings changed while the popup holds control", () => {
 	it("the worker doesn't reread the settings if nothing changed", async () => {
 		const { popup } = await popupInControlWithWaitingWorker();
 		const calls = settings.get.mock.calls.length;
+		const { data } = await chrome.storage.local.get("data");
+
+			// the popup records tab activity in storage while it holds control,
+			// which isn't a change to the settings
+		await chrome.storage.local.set({ data: { ...data, lastQuery: "abc" } });
+		await flush();
 
 		popup.destroy();
 		await flush();

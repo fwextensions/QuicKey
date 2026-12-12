@@ -221,6 +221,16 @@ const dispatchCachedEvents = cacheEvents([
 	// handled live and then replayed a second time once it finished.
 globalThis.backgroundLoaded = () => dispatchCachedEvents(true);
 
+	// a storage write has to start the worker, since that's how a setting
+	// changed on the options page reaches the toolbar badge when nothing else
+	// is running.  commandHandlers.js adds the listener that applies the
+	// change, but only after background.js's top-level awaits, and Chrome can
+	// only be counted on to start a worker for an event that has a listener by
+	// the end of the script's first run.  this one isn't cached for replay
+	// like the events above, since commandHandlers.js reads the settings
+	// fresh as it starts, which covers the change that woke the worker.
+chrome.storage.onChanged.addListener(() => {});
+
 try {
 	importScripts("./background.js");
 } catch (error) {

@@ -46,6 +46,11 @@ describe("sw.js event caching", () => {
 				expect(getEvent(name).listenerCount(), name).toBe(1);
 			}
 
+				// a storage write has to be able to start the worker, so that
+				// a setting changed on the options page gets applied.  its
+				// listener has to exist before background.js loads too.
+			expect(chrome.storage.onChanged.listenerCount()).toBe(1);
+
 			finishLoading = () => {
 				chrome.tabs.onActivated.addListener(({ tabId }) => replayed.push(["activated", tabId]));
 				chrome.commands.onCommand.addListener((command) => replayed.push(["command", command]));
@@ -98,6 +103,10 @@ describe("sw.js event caching", () => {
 			// except onCommand's, which has to go so the toolbar menu can get
 			// the shortcut keys while it's open
 		expect(chrome.commands.onCommand.listenerCount()).toBe(1);
+
+			// the storage listener stays as well, and its events aren't replayed,
+			// since the settings are read fresh when background.js loads
+		expect(chrome.storage.onChanged.listenerCount()).toBe(1);
 
 			// a second call doesn't replay anything again
 		globalThis.backgroundLoaded();

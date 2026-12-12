@@ -20,6 +20,15 @@ const {
 	FocusPopupCommand
 } = k.CommandIDs;
 
+	// the settings that commands depend on.  each context that can handle
+	// commands keeps its own copy, so it doesn't read storage on every one.
+const MirroredSettingKeys = [
+	k.ShowTabCount.Key,
+	k.HidePopupBehavior.Key,
+	k.CurrentWindowLimitRecents.Key,
+	k.NavigateRecentsWithPopup.Key,
+];
+
 const tracker = trackers.background;
 let lastTogglePromise = Promise.resolve();
 	// when the last command in the lastTogglePromise queue finished.  those
@@ -634,7 +643,7 @@ function waitForActivation()
 }
 
 function handlePopupMessage(
-	{ message, ...payload },
+	{ message },
 	sender,
 	sendResponse)
 {
@@ -644,25 +653,67 @@ function handlePopupMessage(
 		state.navigatingRecents = false;
 	} else if (message === "getActiveTab") {
 		sendResponse(state.activeTab);
-	} else if (message === "settingChanged") {
-		const { key, value } = payload;
-
-		if (key == k.ShowTabCount.Key) {
-			toolbarIcon.showTabCount(value);
-		} else if (key == k.HidePopupBehavior.Key) {
-			popupWindow.hideBehavior = value;
-		} else if (key == k.CurrentWindowLimitRecents.Key) {
-			currentWindowLimitRecents = value;
-		} else if (key == k.NavigateRecentsWithPopup.Key) {
-			state.navigateRecentsWithPopup = value;
-		}
 	}
 }
 
-function noteMissedSettingChange(
-	request)
+	// loading is true when the value was read from storage as this context
+	// starts or takes control, and false when the user just changed it
+function applySetting(
+	key,
+	value,
+	loading)
 {
-	if (request?.message === "settingChanged" && !control.isHeld()) {
+	if (key == k.ShowTabCount.Key) {
+		toolbarIcon.showTabCount(value);
+	} else if (key == k.HidePopupBehavior.Key) {
+		if (loading) {
+			popupWindow.loadHideBehavior(value);
+		} else {
+				// the setter closes the popup, so that it's recreated with
+				// the new behavior
+			popupWindow.hideBehavior = value;
+		}
+	} else if (key == k.CurrentWindowLimitRecents.Key) {
+		currentWindowLimitRecents = value;
+	} else if (key == k.NavigateRecentsWithPopup.Key) {
+		state.navigateRecentsWithPopup = value;
+	}
+}
+
+	// the options page saves a changed setting to storage, and every storage
+	// write fires this in every context.  everything is stored under the
+	// top-level data key, so most of these are tab activity, which doesn't
+	// change the settings.  the context that holds control applies a change.
+	// one that's waiting for control doesn't, since applying it has effects,
+	// like closing the popup, that should happen once.
+function handleStorageChanged(
+	{ data },
+	areaName)
+{
+	const settings = data?.newValue?.settings;
+
+	if (areaName !== "local" || !settings) {
+		return;
+	}
+
+	const previousSettings = data.oldValue?.settings ?? {};
+	const changedKeys = MirroredSettingKeys.filter(
+		(key) => settings[key] !== previousSettings[key]);
+
+	if (!changedKeys.length) {
+		return;
+	}
+
+	if (control.isHeld()) {
+		changedKeys.forEach((key) => applySetting(key, settings[key], false));
+	} else {
+			// a worker that starts while the popup holds control reads the
+			// settings at init, and the popup applies any change after that.
+			// a hidePopupBehavior change makes the popup close itself, which
+			// hands control straight back to this worker and its stale
+			// settings.  that's how switching to minimize could be ignored
+			// until the option was changed again.  so note the change, and
+			// reload when we get control.
 		missedSettingChange = true;
 	}
 }
@@ -675,12 +726,8 @@ function noteMissedSettingChange(
 function loadSettings()
 {
 	settingsLoaded = settings.get()
-		.then(settings => {
-			toolbarIcon.showTabCount(settings[k.ShowTabCount.Key]);
-			popupWindow.loadHideBehavior(settings[k.HidePopupBehavior.Key]);
-			currentWindowLimitRecents = settings[k.CurrentWindowLimitRecents.Key];
-			state.navigateRecentsWithPopup = settings[k.NavigateRecentsWithPopup.Key];
-		})
+		.then(settings => MirroredSettingKeys.forEach(
+			(key) => applySetting(key, settings[key], true)))
 		.catch(error => tracker.exception(error));
 }
 
@@ -697,17 +744,11 @@ export default function init(
 		// cold start it can run after the replayed command is handled.
 	if (isBackgroundContext) {
 		loadSettings();
-
-			// handlePopupMessage() isn't added until this context takes
-			// control, so a worker that starts while the popup holds control
-			// never hears about a settingChanged.  the popup handles it, and a
-			// hidePopupBehavior change makes it close itself, which hands
-			// control straight back to this worker and its stale settings.
-			// that's how switching to minimize could be ignored until the
-			// option was changed again.  so note any change that arrives
-			// before we have control, and reload when we get it.
-		chrome.runtime.onMessage.addListener(noteMissedSettingChange);
 	}
+
+		// listen from the start, not just once this context has control, so
+		// that it knows if a setting changed while it was waiting
+	chrome.storage.onChanged.addListener(handleStorageChanged);
 
 	return (context) => {
 			// this runs when the context takes control, which is the point
