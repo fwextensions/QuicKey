@@ -5,6 +5,40 @@ const ReplacementChar = "\x00";
 
 
 const numerically = (a, b) => a - b;
+const byLengthThenText = (a, b) => b.length - a.length || compareText(a, b);
+	// with more tokens than this, there are too many orders to try them all
+const MaxPermutedTokens = 4;
+
+
+function compareText(
+	a,
+	b)
+{
+	const lowerA = a.toLocaleLowerCase();
+	const lowerB = b.toLocaleLowerCase();
+
+	return lowerA < lowerB ? -1 : lowerA > lowerB ? 1 : a < b ? -1 : a > b ? 1 : 0;
+}
+
+
+function* otherOrders(
+	tokens,
+	prefix = [],
+	isFirst = { value: true })
+{
+	if (!tokens.length) {
+			// the first order generated is the one the tokens came in
+		if (!isFirst.value) {
+			yield prefix;
+		}
+
+		isFirst.value = false;
+	}
+
+	for (let i = 0; i < tokens.length; i++) {
+		yield* otherOrders([...tokens.slice(0, i), ...tokens.slice(i + 1)], [...prefix, tokens[i]], isFirst);
+	}
+}
 
 
 function replaceMatches(
@@ -62,19 +96,20 @@ export default function(
 	const defaultKeyName = keys[0].key;
 
 
+		// order items by score, then by the most recent visit, then by each
+		// keyed string in turn, so that items with equal scores always end
+		// up in the same order, however the array was ordered coming in
 	function compareScoredStrings(
 		a,
 		b)
 	{
-		if (a.score === b.score) {
-			if (a.lastVisit && b.lastVisit) {
-				return b.lastVisit - a.lastVisit;
-			} else {
-				return a[defaultKeyName].toLocaleLowerCase() < b[defaultKeyName].toLocaleLowerCase() ? -1 : 1;
-			}
-		} else {
-			return b.score - a.score;
+		let result = b.score - a.score || (b.lastVisit || 0) - (a.lastVisit || 0);
+
+		for (let i = 0; !result && i < keys.length; i++) {
+			result = compareText(a[keys[i].key] ?? "", b[keys[i].key] ?? "");
 		}
+
+		return result;
 	}
 
 
@@ -119,6 +154,58 @@ export default function(
 	}
 
 
+	function matchesEachToken(
+		item,
+		tokens)
+	{
+		return tokens.every((token) =>
+			keys.some(({key, score}) => item[key] && score(item[key], token, [])));
+	}
+
+
+	function scoreTokens(
+		item,
+		tokens)
+	{
+			// init the array with 0 for each token, so we don't have to
+			// handle missing scores in Math.max() below
+		const tokenScores = new Array(tokens.length).fill(0);
+
+		for (const { key, score } of keys) {
+			const hitMask = [];
+			let string = item[key];
+			let keyScore = 0;
+
+				// empty strings will get a score of 0
+			if (string) {
+				for (let i = 0, len = tokens.length; i < len; i++) {
+					const token = tokens[i];
+					const tokenMatches = [];
+					const tokenScore = score(string, token, tokenMatches);
+
+					if (tokenScore) {
+						string = replaceMatches(string, tokenMatches);
+						hitMask.push(...tokenMatches);
+						keyScore += tokenScore;
+						tokenScores[i] = Math.max(tokenScore, tokenScores[i]);
+					}
+				}
+
+				if (keyScore) {
+					hitMask.sort(numerically);
+				}
+			}
+
+			item.scores[key] = keyScore;
+			item.hitMasks[key] = hitMask;
+		}
+
+			// the total is 0 if every token doesn't match at least one of
+			// the keys
+		return sumScores(tokenScores);
+	}
+
+
 	return function scoreArray(
 		items,
 		tokens)
@@ -131,43 +218,29 @@ export default function(
 				// use a simpler loop when there's just one token
 			scoreSingleToken(items, tokens[0]);
 		} else if (tokens.length > 1) {
+				// a token keeps the chars it matched from the tokens after
+				// it, so whether every token finds a match can depend on
+				// their order.  the user shouldn't have to care about that,
+				// so when the typed order fails, try the others.  a long
+				// list of tokens has too many orders, so score those in one
+				// fixed order instead, longest first.
+			const sortedTokens = tokens.length > MaxPermutedTokens &&
+				[...tokens].sort(byLengthThenText);
+
 			for (const item of items) {
-					// init the map with 0 for each key, so we don't have to
-					// handle missing keys in Math.max() below
-				const tokenScores = new Array(tokens.length).fill(0);
+				let total = scoreTokens(item, sortedTokens || tokens);
 
-				for (const { key, score } of keys) {
-					const hitMask = [];
-					let string = item[key];
-					let keyScore = 0;
+				if (!total && !sortedTokens && matchesEachToken(item, tokens)) {
+					for (const order of otherOrders(tokens)) {
+						total = scoreTokens(item, order);
 
-						// empty strings will get a score of 0
-					if (string) {
-						for (let i = 0, len = tokens.length; i < len; i++) {
-							const token = tokens[i];
-							const tokenMatches = [];
-							const tokenScore = score(string, token, tokenMatches);
-
-							if (tokenScore) {
-								string = replaceMatches(string, tokenMatches);
-								hitMask.push(...tokenMatches);
-								keyScore += tokenScore;
-								tokenScores[i] = Math.max(tokenScore, tokenScores[i]);
-							}
-						}
-
-						if (keyScore) {
-							hitMask.sort(numerically);
+						if (total) {
+							break;
 						}
 					}
-
-					item.scores[key] = keyScore;
-					item.hitMasks[key] = hitMask;
 				}
 
-					// set the score to 0 if every token doesn't match at least
-					// one of the keys
-				item.score = sumScores(tokenScores) * (item.recentBoost ?? 1);
+				item.score = total * (item.recentBoost ?? 1);
 			}
 		}
 

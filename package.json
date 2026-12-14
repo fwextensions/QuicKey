@@ -18,7 +18,9 @@
     "test": "vitest run unit",
     "test:regression": "vitest run regression",
     "test:all": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:oracles": "oracle-gaps --package . --source src/js/popup/score/score-items.js,src/js/popup/score/array-score.js,src/js/popup/score/quick-score.js,src/js/popup/score/simple-score.js,src/js/popup/score/search.js --seed 7",
+    "lint:oracles": "eslint -c eslint.oracle.config.mjs test/oracle src/js/popup/score"
   },
   "dependencies": {
     "@tanstack/react-virtual": "^3.14.23",
@@ -29,8 +31,12 @@
     "react-router": "^8.5.1"
   },
   "devDependencies": {
+    "@tanstack/eslint-plugin-oracles": "^0.0.1",
+    "@tanstack/oracles": "^0.0.7",
     "@types/chrome": "^0.3.7",
     "adm-zip": "^0.6.1",
+    "eslint": "^9.39.5",
+    "fast-check": "^4.11.0",
     "rollup-plugin-visualizer": "^7.1.1",
     "stdout-mcp": "^0.1.1",
     "vite": "^8.3.5",
