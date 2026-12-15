@@ -32,6 +32,19 @@ export const IncognitoPermission = IsFirefox
 	? "Run in Private Windows"
 	: `Allow in ${IncognitoNameLC}`;
 export const Homepage = "https://fwextensions.github.io/QuicKey/";
+const ChromeStoreID = "ldlghkoiihaelfnggonhjnfiabmaficg";
+const EdgeStoreID = "mcjciddpjefdpndgllejgcekmajmehnd";
+const ChromeStoreURL = `https://chrome.google.com/webstore/detail/quickey-%E2%80%93-the-quick-tab-s/${ChromeStoreID}`;
+const EdgeStoreURL = `https://microsoftedge.microsoft.com/addons/detail/quickey-%E2%80%93-the-quick-tab-s/${EdgeStoreID}`;
+	// go by which store the extension was installed from, not which browser
+	// it's running in, since people do install the Chrome store build in Edge.
+	// an unpacked build has neither ID, so fall back to the browser.
+const IsEdgeStoreInstall = chrome.runtime.id === EdgeStoreID
+	|| (chrome.runtime.id !== ChromeStoreID && IsEdge);
+export const StoreURL = IsEdgeStoreInstall ? EdgeStoreURL : ChromeStoreURL;
+	// the Edge listing has no separate reviews page; its reviews are on the
+	// detail page
+export const StoreReviewsURL = IsEdgeStoreInstall ? EdgeStoreURL : `${ChromeStoreURL}/reviews`;
 export const MinTabDwellTime = 1250;
 	// the most tabs we keep in the recents list
 export const MaxRecentTabs = 50;

@@ -101,6 +101,47 @@ export const pristine6 = {
 };
 
 
+	// the settings QuicKey 1.7.4 (storage v11) shipped with, from
+	// get-default-settings.js at the 1.7.4 release.  hidePopupBehavior,
+	// navigateRecentsWithPopup and markSuspendedTabs didn't exist yet, and
+	// spaceBehavior had no "both" value.
+function settings174()
+{
+	return {
+		spaceBehavior: "select",
+		escBehavior: "clear",
+		homeEndBehavior: "resultsList",
+		markTabsInOtherWindows: true,
+		includeClosedTabs: true,
+		showTabCount: false,
+		usePinyin: false,
+		restoreLastQuery: false,
+		showBookmarkPaths: true,
+		currentWindowLimitRecents: false,
+		currentWindowLimitSearch: false,
+		shortcuts: pristineEarlySettings().shortcuts,
+	};
+}
+
+	// a fresh 1.7.4 install that never opened the options page.  1.7.4 is the
+	// last 1.x release and what the Edge store served until 2.5, so Edge
+	// profiles go from this straight to the current version.  a new install
+	// set lastSeenOptionsVersion to its own storage version, 11.
+export const pristine11 = {
+	tabIDs: [101, 102],
+	tabsByID: structuredClone(tabs),
+	previousTabIndex: -1,
+	lastShortcutTime: 0,
+	lastStartupTime: 1650000000000,
+	lastUpdateTime: 1650000000000,
+	installTime: 1640000000000,
+	lastUsedVersion: "1.7.4",
+	lastSeenOptionsVersion: 11,
+	lastQuery: "",
+	settings: settings174(),
+};
+
+
 export default {
 		// pre-installTime, pre-settings era.  switchFromShortcut and
 		// lastShortcutTabID are dropped by updater 3.
@@ -139,6 +180,35 @@ export default {
 		installTime: 1500000000000,
 		lastUsedVersion: "1.1.2",
 		settings: earlySettings(),
+	},
+
+		// QuicKey 1.7.4 with customized settings: what an Edge store profile
+		// holds when it updates from 1.7.4 straight to 2.x.  updaters 11-14
+		// run on it.  this profile was installed years earlier and upgraded
+		// along the way, so lastSeenOptionsVersion is behind the storage
+		// version.
+	11: {
+		tabIDs: [101, 102],
+		tabsByID: structuredClone(tabs),
+		previousTabIndex: -1,
+		lastShortcutTime: 0,
+		lastStartupTime: 1650000000000,
+		lastUpdateTime: 1650000000000,
+		installTime: 1500000000000,
+		lastUsedVersion: "1.7.4",
+		lastSeenOptionsVersion: 9,
+		lastQuery: "docs",
+		settings: {
+			...settings174(),
+			spaceBehavior: "space",
+			escBehavior: "close",
+			homeEndBehavior: "searchBox",
+			includeClosedTabs: false,
+			showTabCount: true,
+			restoreLastQuery: true,
+			currentWindowLimitRecents: true,
+			shortcuts: earlySettings().shortcuts,
+		},
 	},
 
 		// the era just before colorScheme (updater 13).  this fixture is the

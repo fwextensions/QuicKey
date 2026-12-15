@@ -53,7 +53,6 @@ function delay(
 
 
 const ports = {};
-//let startingUp = false;
 	// handleStartup() reads the reason synchronously to decide whether this
 	// is a cold start, and waits on the promise for the rest of the details
 let installReason = null;

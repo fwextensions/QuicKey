@@ -81,7 +81,9 @@ DEBUG && console.log("%c%s", "background: darkgreen; color: white;", "====== sta
 		.then(({reason, previousVersion}) => {
 			tracker.event("extension", reason, previousVersion);
 
-			if (reason === "update" && lastUsedVersion.startsWith("1.8")) {
+				// any 1.x, not just 1.8: the Edge store sat on 1.7.4 until long
+				// after Chrome got 2.0, so Edge users jump straight from 1.7.
+			if (reason === "update" && /^1\./.test(lastUsedVersion)) {
 					// open the options page with an update message about the new
 					// popup window options
 				chrome.tabs.create({

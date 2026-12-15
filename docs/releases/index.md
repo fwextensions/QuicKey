@@ -8,6 +8,15 @@ comments: true
 # Release history
 
 
+## 2.5.3 - 2026-12-15
+
+### Fixed
+
+* Pressing <b><kbd>ctrl</kbd><kbd>[</kbd></b> or <b><kbd>ctrl</kbd><kbd>]</kbd></b> on a closed tab did nothing.  The tab is now restored and moved next to the current one.
+* Opening the popup window while an undocked DevTools window had the focus didn't show it centered over that window.
+* When *QuicKey* is installed from the Edge Add-ons store, the version and review links in the options now go to that store.
+
+
 ## 2.5.2 - 2026-12-02
 
 ### Fixed
