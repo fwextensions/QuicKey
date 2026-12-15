@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import fixtures, { pristine6 } from "../fixtures/storage-versions";
+import fixtures, { pristine6, pristine11 } from "../fixtures/storage-versions";
+import { MaxSeededRecentsBannerDisplays } from "@/background/constants";
 
 	// upgrade coverage for the real quickey-storage module: era-accurate
 	// fixtures of old stored data (see test/fixtures/storage-versions.js) are
@@ -130,6 +131,55 @@ describe("storage migration from historical versions", () => {
 		expect(data.lastUsedVersion).toBe("1.1.2");
 	});
 
+	it("migrates version 11 (QuicKey 1.7.4, the Edge store's last 1.x), preserving customized settings", async () => {
+		const fresh = await freshInstall();
+
+		seedVersion(11, fixtures[11]);
+		await importStorage();
+
+		const { version, data } = chrome.storage.local._dump();
+
+		expect(version).toBe(fresh.version);
+		expectSameShape(data, fresh.data);
+
+			// recents and customizations survived
+		expect(data.tabIDs).toEqual([101, 102]);
+		expect(data.tabsByID[102].url).toBe("https://two.example.com/");
+		expect(data.installTime).toBe(fixtures[11].installTime);
+		expect(data.lastQuery).toBe("docs");
+		expect(data.settings).toMatchObject({
+			escBehavior: "close",
+			homeEndBehavior: "searchBox",
+			includeClosedTabs: false,
+			showTabCount: true,
+			restoreLastQuery: true,
+			currentWindowLimitRecents: true,
+		});
+		expect(data.settings.shortcuts.win.mruSelect).toBe("e");
+
+			// startup decides whether to show the v2 welcome page from the
+			// stored lastUsedVersion, so migration has to leave it alone
+		expect(data.lastUsedVersion).toBe("1.7.4");
+
+			// still behind, so the options added since then get a new badge
+		expect(data.lastSeenOptionsVersion).toBe(9);
+
+			// everything 2.x added, which 1.7.4 never had: updater 11
+		expect(data.popupAdjustmentWidth).toBe(0);
+		expect(data.popupAdjustmentHeight).toBe(0);
+		expect(data.settings.hidePopupBehavior).toBe(fresh.data.settings.hidePopupBehavior);
+		expect(data.settings.navigateRecentsWithPopup).toBe(fresh.data.settings.navigateRecentsWithPopup);
+
+			// updater 12 resets spaceBehavior even if it was customized
+		expect(data.settings.spaceBehavior).toBe(fresh.data.settings.spaceBehavior);
+
+			// updaters 13 and 14.  an existing profile never shows the seeded
+			// recents banner.
+		expect(data.colorScheme).toBe("light");
+		expect(data.settings.markSuspendedTabs).toBe(fresh.data.settings.markSuspendedTabs);
+		expect(data.seededRecentsBannerCount).toBe(MaxSeededRecentsBannerDisplays);
+	});
+
 	it("migrates version 13 to the current version (schema-drift guard)", async () => {
 			// if this one fails after you add a key to createDefaultData() or
 			// to the default settings, you're missing an updater for it --
@@ -169,6 +219,22 @@ describe("upgraded profiles converge on the fresh-install defaults", () => {
 		const { data } = chrome.storage.local._dump();
 
 		expect(data.settings).toEqual(fresh.data.settings);
+	});
+
+	it("gives an uncustomized 1.7.4 profile the same settings as a fresh install", async () => {
+		const fresh = await freshInstall();
+
+		seedVersion(11, pristine11);
+		await importStorage();
+
+		const { data } = chrome.storage.local._dump();
+
+		expect(data.settings).toEqual(fresh.data.settings);
+
+			// a 1.7.4 install that never opened the options page is behind on
+			// everything added since, unlike a fresh install
+		expect(data.lastSeenOptionsVersion).toBe(11);
+		expect(data.lastSeenOptionsVersion).toBeLessThan(fresh.data.lastSeenOptionsVersion);
 	});
 });
 
