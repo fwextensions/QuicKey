@@ -184,7 +184,7 @@ You can move tabs to the left or right of the current tab, making it easy to pul
  • Press CTRL-[ to move the selected tab to the left of the current one.
  • Press CTRL-] to move it to the right.
 
-The CTRL key should be used on both Windows and macOS. Note that you cannot move tabs between normal and incognito windows.
+The CTRL key should be used on both Windows and macOS. Note that you cannot move tabs between normal and InPrivate windows.
 
 
 *️⃣  Distinguish tabs with identical titles
