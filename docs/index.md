@@ -104,7 +104,7 @@ Recently used tabs get a slight boost in the search results ranking, so getting 
 
 Typing a space lets you enter multiple tokens in the query, all of which must match either the tab's title or URL, in any order.
 
-If you type more than 28 letters, which should be plenty to find the right tab, *QuicKey* switches to an exact string search to stay fast.
+If you type more than 28 letters, or words that average more than 14 letters each, which should be plenty to find the right tab, *QuicKey* switches to an exact string search to stay fast.
 
 
 ## Customize shortcuts and other options
