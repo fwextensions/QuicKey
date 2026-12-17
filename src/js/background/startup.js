@@ -85,11 +85,14 @@ DEBUG && console.log("%c%s", "background: darkgreen; color: white;", "====== sta
 				// after Chrome got 2.0, so Edge users jump straight from 1.7.
 			if (reason === "update" && /^1\./.test(lastUsedVersion)) {
 					// open the options page with an update message about the new
-					// popup window options
-				chrome.tabs.create({
+					// popup window options.  Edge rejects the create when its
+					// standalone sidebar is the only window, so return the promise
+					// to let the catch below report it, and skip the welcome page
+					// for those users.
+				return chrome.tabs.create({
 					url: chrome.runtime.getURL("options.html#/popup?welcome-v2")
-				});
-				tracker.event("extension", "open-options");
+				})
+					.then(() => tracker.event("extension", "open-options"));
 			}
 		})
 		.catch(error => tracker.exception(error));
