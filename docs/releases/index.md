@@ -8,6 +8,13 @@ comments: true
 # Release history
 
 
+## 2.5.4 - 2026-12-17
+
+### Fixed
+
+* After updating from *QuicKey* 1.x, the "Welcome to QuicKey 2.0" page didn't open if the update happened while the browser had no windows open, or only the Edge sidebar was open.  It now appears in the next regular browser window to open.
+
+
 ## 2.5.3 - 2026-12-15
 
 ### Fixed
