@@ -12,6 +12,7 @@ import trackers from "@/background/page-trackers";
 import { isPopupWindow } from "@/background/popup-utils";
 import handleStartup from "@/background/startup";
 import checkMenuPick from "@/background/check-menu-pick";
+import { openPendingWelcomePage } from "@/background/welcome-page";
 import log from "@/background/persistent-log";
 import initEventController from "@/shared/eventController";
 import { toggleRecentTabs } from "@/shared/commandHandlers";
@@ -144,6 +145,11 @@ chrome.alarms.onAlarm.addListener(({name}) => {
 			.catch(error => tracker.exception(error));
 	}
 });
+
+
+	// an update from 1.x may have arrived when there was no window to open the
+	// welcome page in
+chrome.windows.onCreated.addListener(window => openPendingWelcomePage(window, tracker));
 
 
 chrome.runtime.onConnect.addListener(port => {

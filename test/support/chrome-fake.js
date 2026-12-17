@@ -538,6 +538,8 @@ export function createChromeFake(
 				const win = ensureWindow(nextWindowId, { type, ...rest });
 				let tab;
 
+				chromeFake.windows.onCreated.dispatch(cloneWindow(win));
+
 				if (tabId !== undefined) {
 					tab = getTabById(tabId);
 
@@ -555,6 +557,7 @@ export function createChromeFake(
 
 				return Promise.resolve(cloneWindow(win, true));
 			},
+			onCreated: makeEvent(),
 			onFocusChanged: makeEvent(),
 		},
 		sessions: {

@@ -1,4 +1,5 @@
 import * as k from "./constants";
+import { openWelcomePage } from "./welcome-page";
 
 	// the worker restarts every time Chrome wakes it, which made the startup
 	// events about 90% of everything sent to analytics.  so report the load
@@ -85,11 +86,10 @@ DEBUG && console.log("%c%s", "background: darkgreen; color: white;", "====== sta
 				// after Chrome got 2.0, so Edge users jump straight from 1.7.
 			if (reason === "update" && /^1\./.test(lastUsedVersion)) {
 					// open the options page with an update message about the new
-					// popup window options
-				chrome.tabs.create({
-					url: chrome.runtime.getURL("options.html#/popup?welcome-v2")
-				});
-				tracker.event("extension", "open-options");
+					// popup window options.  if there's no window to open it in,
+					// this reports the error and leaves the page to be opened in
+					// the next window.
+				return openWelcomePage(tracker);
 			}
 		})
 		.catch(error => tracker.exception(error));
