@@ -25,6 +25,7 @@ const CachedEventNames = [
 	"tabs.onCreated",
 	"tabs.onRemoved",
 	"tabs.onReplaced",
+	"windows.onCreated",
 	"windows.onFocusChanged",
 ];
 

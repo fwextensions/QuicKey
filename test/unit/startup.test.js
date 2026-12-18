@@ -199,6 +199,25 @@ describe("startup", () => {
 		});
 	});
 
+		// Edge rejects tabs.create() while its standalone sidebar is the only
+		// window.  the failure should be reported, not thrown as an unhandled
+		// rejection.  welcome-page.test.js covers opening the page later.
+	it("reports a failed welcome tab and doesn't count it as opened", async () => {
+		const { deps } = makeDeps({
+			lastUsedVersion: "1.7.4",
+			installedWith: { reason: "update", previousVersion: "1.7.4" },
+		});
+		const sidebarError = new Error("Tab creation is restricted in standalone sidebar mode.");
+		const createTab = vi.spyOn(chrome.tabs, "create").mockRejectedValue(sidebarError);
+
+		await handleStartup(deps);
+
+		expect(createTab).toHaveBeenCalledOnce();
+		expect(deps.tracker.exception).toHaveBeenCalledExactlyOnceWith(sidebarError);
+		expect(deps.tracker.event).toHaveBeenCalledWith("extension", "update", "1.7.4");
+		expect(deps.tracker.event).not.toHaveBeenCalledWith("extension", "open-options");
+	});
+
 	it("does not open the welcome message on a fresh install", async () => {
 		const { deps } = makeDeps({
 			lastUsedVersion: "",
