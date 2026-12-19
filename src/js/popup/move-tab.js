@@ -1,6 +1,7 @@
 	// move a tab next to the active tab, to its right when direction is 1 and
 	// its left when it's -1, resolving to the moved tab, or to null when an open
-	// tab is already where it would go.
+	// tab is already where it would go, or when there's no tab, as when the move
+	// shortcut is pressed with nothing selected in the results.
 	//
 	// a closed tab from chrome.sessions has no tab ID, and passing tabs.move()
 	// an undefined ID throws "No matching signature".  so restore a closed tab
@@ -12,6 +13,10 @@ export default async function moveTabNextTo(
 	direction,
 	activeTab)
 {
+	if (!tab) {
+		return null;
+	}
+
 	let movingTab = tab;
 	let targetTab = activeTab;
 

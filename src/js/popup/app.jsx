@@ -927,7 +927,8 @@ export default class App extends React.Component {
 		const movedTab = await moveTabNextTo(tab, direction, activeTab);
 
 		if (!movedTab) {
-				// the tab's already where the user is trying to move it
+				// the tab's already where the user is trying to move it, or
+				// nothing was selected
 			return;
 		}
 

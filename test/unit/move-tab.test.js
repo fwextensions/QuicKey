@@ -42,6 +42,11 @@ describe("moveTabNextTo", () => {
 			expect(tabsMove).not.toHaveBeenCalled();
 		});
 
+		it("does nothing when no tab is selected", async () => {
+			expect(await moveTabNextTo(undefined, 1, activeTab)).toBeNull();
+			expect(tabsMove).not.toHaveBeenCalled();
+		});
+
 		it("unwraps the array Firefox resolves to", async () => {
 			tabsMove.mockImplementation((id, props) => Promise.resolve([{ id, ...props }]));
 
