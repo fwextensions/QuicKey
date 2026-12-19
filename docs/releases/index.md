@@ -8,6 +8,15 @@ comments: true
 # Release history
 
 
+## 2.5.5 - 2026-12-19
+
+### Fixed
+
+* Translating the options page with the browser's built-in translator could make it go blank as soon as another section was clicked.  Key names like <kbd>home</kbd> and <kbd>end</kbd> are also no longer translated.
+* If a section of the options page can't be displayed, it now shows a message in its place, instead of leaving the whole page blank.
+* Pressing a *QuicKey* shortcut just as the popup window was opening could be ignored.
+
+
 ## 2.5.4 - 2026-12-17
 
 ### Fixed
