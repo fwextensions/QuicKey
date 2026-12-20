@@ -93,12 +93,16 @@
           <p class="toc-title">On this page</p>
           <ul></ul>
         </nav>
-		<p class="toc-title">Show shortcuts for</p>
-        <div class="os-switch" role="group" aria-label="Show keyboard shortcuts for" hidden>
-          <button type="button" data-os="win">Windows</button>
-          <button type="button" data-os="mac">macOS</button>
-          <button type="button" data-os="linux">Linux</button>
+        {% if page.os_switch %}
+        <div class="os-picker" hidden>
+          <p class="toc-title" id="os-switch-label">Show shortcuts for</p>
+          <div class="os-switch" role="group" aria-labelledby="os-switch-label">
+            <button type="button" data-os="win">Windows</button>
+            <button type="button" data-os="mac">macOS</button>
+            <button type="button" data-os="linux">Linux</button>
+          </div>
         </div>
+        {% endif %}
       </aside>
 
       <main class="content">

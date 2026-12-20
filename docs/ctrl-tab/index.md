@@ -2,6 +2,7 @@
 
 title: QuicKey
 comments: true
+os_switch: true
 
 ---
 

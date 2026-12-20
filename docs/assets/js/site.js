@@ -148,8 +148,11 @@
 	}
 
 	if (variants.length) {
-		const osSwitch = sidebar.querySelector(".os-switch");
-		const buttons = [...osSwitch.querySelectorAll("button")];
+		// only pages with os_switch in their front matter get the picker, but
+		// every page shows the shortcuts for the saved or detected OS
+		const osPicker = sidebar.querySelector(".os-picker");
+		const buttons = osPicker ? [...osPicker.querySelectorAll("button")] : [];
+		const OSNames = ["win", "mac", "linux"];
 		const StorageKey = "quickey-os";
 		const platform = navigator.userAgentData?.platform || navigator.platform || "";
 		const detectedOS = /mac|iphone|ipad/i.test(platform)
@@ -180,8 +183,11 @@
 			});
 		}
 
-		showOS(buttons.some(({ dataset }) => dataset.os === savedOS) ? savedOS : detectedOS);
-		osSwitch.hidden = false;
-		sidebar.hidden = false;
+		showOS(OSNames.includes(savedOS) ? savedOS : detectedOS);
+
+		if (osPicker) {
+			osPicker.hidden = false;
+			sidebar.hidden = false;
+		}
 	}
 })();
