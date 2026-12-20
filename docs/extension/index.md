@@ -1,7 +1,4 @@
 ---
-
-google_analytics: UA-108153491-3
-
 ---
 
 # QuicKey

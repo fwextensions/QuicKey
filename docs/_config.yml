@@ -21,7 +21,7 @@ image: /img/search-box-open.png
 
 logo: /img/icon-300.png
 
-google_analytics: UA-108153491-1
+posthog_key: phc_9xd4G5AYHtZCBizFaVnQRsguCsDTTPmX0Sp0sQW20lN
 
 twitter:
   username: fwextensions
