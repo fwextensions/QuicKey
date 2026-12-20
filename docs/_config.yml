@@ -31,3 +31,7 @@ author:
   twitter: fwextensions
 
 rootPath: /QuicKey
+
+chrome_store_url: https://chromewebstore.google.com/detail/ldlghkoiihaelfnggonhjnfiabmaficg
+
+edge_store_url: https://microsoftedge.microsoft.com/addons/detail/mcjciddpjefdpndgllejgcekmajmehnd
