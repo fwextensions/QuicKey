@@ -28,8 +28,8 @@ Opening *QuicKey* displays a popup window with a list of the last 50 tabs you've
     * Press <b><kbd>alt</kbd><kbd>Q</kbd></b> (<b><kbd>ctrl</kbd><kbd>Q</kbd></b> on macOS) but keep holding the modifier key.
     * Press <kbd>Q</kbd> or <kbd>↓</kbd> to move down through the list of recent tabs.
     * Press <b><kbd>shift</kbd><kbd>Q</kbd></b> or <kbd>↑</kbd> to move up.
-    * Release <kbd>alt</kbd> (or <kbd>ctrl</kbd>) to switch to the selected tab.
-    * You can also highlight an item with the mouse, then release <kbd>alt</kbd>/<kbd>ctrl</kbd> to go to that tab.
+    * Release <kbd>alt</kbd> (<kbd>ctrl</kbd> on macOS) to switch to the selected tab.
+    * You can also highlight an item with the mouse, then release <kbd>alt</kbd> (<kbd>ctrl</kbd> on macOS) to go to that tab.
 
 <p style="margin-bottom: 0;">&nbsp;</p>
 
@@ -38,16 +38,16 @@ Opening *QuicKey* displays a popup window with a list of the last 50 tabs you've
 
 <p style="margin-bottom: 0;">&nbsp;</p>
 
-You can also view each tab as you navigate through the recents list, taking as long as you want on each, and then release the modifier key to stay on that tab. Make sure the shortcuts are set by right-clicking the *QuicKey* icon and selecting *Options*. Then click *Keyboard shortcuts*, scroll down, and click *Change browser shortcuts*. Look for the *Switch to the previous/next tab* commands and set these suggested shortcuts: <b><kbd>alt</kbd><kbd>A</kbd></b> and <b><kbd>alt</kbd><kbd>S</kbd></b>, respectively (<b><kbd>ctrl</kbd><kbd>S</kbd></b> and <b><kbd>ctrl</kbd><kbd>D</kbd></b> on macOS).
+You can also view each tab as you navigate through the recents list, taking as long as you want on each, and then release the modifier key to stay on that tab. Make sure the shortcuts are set by right-clicking the *QuicKey* icon and selecting *Options*. Then click *Keyboard shortcuts*, scroll down, and click *Change browser shortcuts*. Look for the *Switch to the previous/next tab* commands and set these suggested shortcuts: <b><kbd>alt</kbd><kbd>A</kbd></b> (<b><kbd>ctrl</kbd><kbd>S</kbd></b> on macOS) and <b><kbd>alt</kbd><kbd>S</kbd></b> (<b><kbd>ctrl</kbd><kbd>D</kbd></b> on macOS), respectively.
 
 <p style="margin-bottom: 0;">&nbsp;</p>
 
   * **To navigate while viewing each recent tab:**
     * Press <b><kbd>alt</kbd><kbd>A</kbd></b> (<b><kbd>ctrl</kbd><kbd>S</kbd></b> on macOS) to display the previous tab, but keep holding the modifier key. The popup window will stay open on the right side of the screen. 
-    * Press <kbd>A</kbd> to move down the list, displaying each tab in turn.
-    * Press <kbd>S</kbd> to move back up.
-    * Release <kbd>alt</kbd> (or <kbd>ctrl</kbd>) to stay on the current tab.
-    * Press <b><kbd>alt</kbd><kbd>A</kbd></b> again to switch back to the tab you initially started on.
+    * Press <kbd>A</kbd> (<kbd>S</kbd> on macOS) to move down the list, displaying each tab in turn.
+    * Press <kbd>S</kbd> (<kbd>D</kbd> on macOS) to move back up.
+    * Release <kbd>alt</kbd> (<kbd>ctrl</kbd> on macOS) to stay on the current tab.
+    * Press <b><kbd>alt</kbd><kbd>A</kbd></b> (<b><kbd>ctrl</kbd><kbd>S</kbd></b> on macOS) again to switch back to the tab you initially started on.
 
 
 ## Use <b><kbd>ctrl</kbd><kbd>tab</kbd></b> to switch between recent tabs

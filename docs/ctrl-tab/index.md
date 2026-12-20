@@ -28,7 +28,7 @@ Do you wish Chrome had the same <b><kbd>ctrl</kbd><kbd>tab</kbd></b> tab navigat
 
     <img src="../img/keyboard-shortcuts.png">
 
-4. Press <b><kbd>ctrl</kbd><kbd>shift</kbd><kbd>J</kbd></b> on Windows/Linux or <b><kbd>cmd</kbd><kbd>opt</kbd><kbd>J</kbd></b> on macOS to open the Chrome DevTools.
+4. Press <b><kbd>ctrl</kbd><kbd>shift</kbd><kbd>J</kbd></b> (<b><kbd>cmd</kbd><kbd>opt</kbd><kbd>J</kbd></b> on macOS) to open the Chrome DevTools.
 
     <img src="../img/console-open.png">
 
