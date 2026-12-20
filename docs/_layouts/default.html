@@ -21,10 +21,7 @@
 
     <link rel="chrome-webstore-item" href="https://chrome.google.com/webstore/detail/ldlghkoiihaelfnggonhjnfiabmaficg">
 
-    <meta name="viewport" content="width=device-width">
-    <!--[if lt IE 9]>
-    <script src="//html5shiv.googlecode.com/svn/trunk/html5.js"></script>
-    <![endif]-->
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     {% if site.posthog_key %}
     <script>
       !function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],Object.defineProperty(u,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e}}),Object.defineProperty(u.people,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(){return u.toString(1)+".people (stub)"}}),o="init capture register register_once register_for_session unregister unregister_for_session getFeatureFlag getFeatureFlagResult isFeatureEnabled reloadFeatureFlags updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures on onFeatureFlags onSessionId getSurveys getActiveMatchingSurveys renderSurvey canRenderSurvey getNextSurveyStep identify setPersonProperties group resetGroups setPersonPropertiesForFlags resetPersonPropertiesForFlags setGroupPropertiesForFlags resetGroupPropertiesForFlags reset get_distinct_id getGroups get_session_id get_session_replay_url alias set_config startSessionRecording stopSessionRecording sessionRecordingStarted captureException loadToolbar get_property getSessionProperty createPersonProfile opt_in_capturing opt_out_capturing has_opted_in_capturing has_opted_out_capturing clear_opt_in_out_capturing debug".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
@@ -39,34 +36,72 @@
     </script>
     {% endif %}
   </head>
-  <body>
-    <div class="wrapper">
-      <header>
-        <p>
-          <a href="/QuicKey"><img src="/QuicKey/img/icon-300.png" alt="QuicKey" style="width: 120px; margin-left: -6px;"/></a>
+  <body{% if page.url == "/" %} class="home"{% endif %}>
+    <header class="site-header">
+      <div class="site-header-inner">
+        <a class="site-logo" href="{{ site.rootPath }}/"><img src="{{ site.rootPath }}/img/icon-128.png" alt="" width="32" height="32">QuicKey</a>
+        <nav class="site-nav" aria-label="Site">
+          <a href="{{ site.rootPath }}/"{% if page.url == "/" %} aria-current="page"{% endif %}>Features</a>
+          <a href="{{ site.rootPath }}/ctrl-tab/"{% if page.url contains "/ctrl-tab" %} aria-current="page"{% endif %}>Ctrl-Tab setup</a>
+          <a href="{{ site.rootPath }}/releases/"{% if page.url contains "/releases" %} aria-current="page"{% endif %}>Releases</a>
+          <a href="{{ site.rootPath }}/support/"{% if page.url contains "/support" %} aria-current="page"{% endif %}>Support</a>
+          <a href="https://github.com/fwextensions/QuicKey">GitHub</a>
+        </nav>
+        <a class="button install" href="{{ site.chrome_store_url }}" data-edge-href="{{ site.edge_store_url }}" data-install="nav">Add to <span class="browser-name">Chrome</span></a>
+      </div>
+    </header>
+
+    {% if page.url == "/" %}
+    <section class="hero">
+      <div class="hero-text">
+        <p class="hero-eyebrow">The quick tab switcher for <span class="browser-name">Chrome</span></p>
+        <h1>Jump to any tab by typing a few letters</h1>
+        <p class="hero-tagline">{{ site.tagline }}.  No mouse needed.</p>
+        <p class="hero-actions">
+          <a class="button button-large install" href="{{ site.chrome_store_url }}" data-edge-href="{{ site.edge_store_url }}" data-install="hero">Add to <span class="browser-name">Chrome</span> <span class="button-note">It's free!</span></a>
+          <a class="button button-large button-secondary" href="https://github.com/fwextensions/QuicKey">View on GitHub</a>
         </p>
+        <p class="hero-shortcut">Opens with <b><kbd>alt</kbd><kbd>Q</kbd></b> (<b><kbd>ctrl</kbd><kbd>Q</kbd></b> on macOS).</p>
+      </div>
+      <div class="hero-shots">
+        <div class="glide">
+          <div class="glide__track" data-glide-el="track">
+            <ul class="glide__slides">
+              <li class="glide__slide"><img src="{{ site.rootPath }}/img/screenshot-1.png" alt="Type just a few letters to find the right tab" width="1280" height="800"></li>
+              <li class="glide__slide"><img src="{{ site.rootPath }}/img/screenshot-2.png" alt="" width="1280" height="800"></li>
+              <li class="glide__slide"><img src="{{ site.rootPath }}/img/screenshot-3.png" alt="" width="1280" height="800"></li>
+              <li class="glide__slide"><img src="{{ site.rootPath }}/img/screenshot-4.png" alt="" width="1280" height="800"></li>
+              <li class="glide__slide"><img src="{{ site.rootPath }}/img/screenshot-5.png" alt="" width="1280" height="800"></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+    <script src="{{ site.rootPath }}/assets/js/glide.js"></script>
+    <script>
+      new Glide(".glide", {
+        type: "carousel",
+        gap: 0,
+        autoplay: matchMedia("(prefers-reduced-motion: reduce)").matches ? false : 6000,
+        hoverpause: true
+      }).mount();
+    </script>
+    {% endif %}
 
-        <h1 style="font-style: italic;">{{ page.title | site.title | default: site.github.repository_name }}</h1>
-        <p>{{ site.tagline | site.description | default: site.github.project_tagline }}</p>
+    <div class="page">
+      <aside class="sidebar" hidden>
+        <div class="os-switch" role="group" aria-label="Show keyboard shortcuts for" hidden>
+          <button type="button" data-os="win">Windows</button>
+          <button type="button" data-os="mac">macOS</button>
+          <button type="button" data-os="linux">Linux</button>
+        </div>
+        <nav class="toc" aria-label="On this page" hidden>
+          <p class="toc-title">On this page</p>
+          <ul></ul>
+        </nav>
+      </aside>
 
-        <p class="install no-edge" style="margin: 3em 0;"><button onclick="installExtension(0)">Add to Chrome <span>It's free!</span></button></p>
-
-        <p class="no-edge"><a href="https://chrome.google.com/webstore/detail/quickey-–-the-quick-tab-s/ldlghkoiihaelfnggonhjnfiabmaficg"><img src="/QuicKey/img/webstore.png" class="chrome-store" alt="QuicKey in the Chrome Webstore" /></a></p>
-
-        {% if site.github.is_project_page %}
-          <p class="view"><a href="{{ site.github.repository_url }}">View the project on GitHub <small>{{ github_name }}</small></a></p>
-        {% endif %}
-
-        {% if site.show_downloads %}
-          <ul>
-            <li><a href="{{ site.github.zip_url }}">Download <strong>ZIP File</strong></a></li>
-            <li><a href="{{ site.github.tar_url }}">Download <strong>TAR Ball</strong></a></li>
-            <li><a href="{{ site.github.repository_url }}">View On <strong>GitHub</strong></a></li>
-          </ul>
-        {% endif %}
-      </header>
-
-      <section>
+      <main class="content">
       {{ content }}
 
       {% if page.comments %}
@@ -85,26 +120,19 @@
       </script>
       <noscript>Please enable JavaScript to view the <a href="https://disqus.com/?ref_noscript">comments powered by Disqus.</a></noscript>
       {% endif %}
-      </section>
-
-      <footer>
-        {% if site.github.is_project_page %}
-        <p>This project is maintained by <a href="{{ site.github.owner_url }}">{{ site.github.owner_name }}</a></p>
-        {% endif %}
-        <p><small>Hosted on GitHub Pages &mdash; Theme by <a href="https://github.com/orderedlist/minimal">orderedlist</a></small></p>
-      </footer>
+      </main>
     </div>
-    <script src="{{ '/assets/js/scale.fix.js' | relative_url }}"></script>
 
-    <script type="text/javascript">
-      (function() {
-        window.installExtension = function(
-          buttonLocation)
-        {
-          window.open("https://chrome.google.com/webstore/detail/quickey-–-the-quick-tab-s/ldlghkoiihaelfnggonhjnfiabmaficg");
-          window.posthog && posthog.capture("install_clicked", { location: buttonLocation });
-        };
-      })();
-    </script>
+    <footer class="site-footer">
+      <p>
+        <a href="{{ site.rootPath }}/privacy/">Privacy policy</a>
+        <a href="{{ site.rootPath }}/releases/">Release history</a>
+        <a href="{{ site.rootPath }}/support/">Feedback and support</a>
+        <a href="https://github.com/fwextensions/QuicKey">GitHub</a>
+      </p>
+      <p><small>This project is maintained by <a href="https://github.com/fwextensions">fwextensions</a> and hosted on GitHub Pages.</small></p>
+    </footer>
+
+    <script src="{{ '/assets/js/site.js?v=' | append: site.github.build_revision | relative_url }}"></script>
   </body>
 </html>
