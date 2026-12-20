@@ -13,6 +13,11 @@ import { enqueue } from "@/shared/enqueue";
 	// version, which would show everyone the badge for new options.
 const PendingKey = "welcomePagePending";
 const WelcomePath = "options.html#/popup?welcome-v2";
+	// Edge's standalone sidebar fires windows.onCreated with type "normal", but
+	// rejects tabs.create() with "Tab creation is restricted in standalone sidebar
+	// mode."  the first failure has already been reported, so don't report it
+	// again each time the sidebar opens.
+const SidebarErrorPattern = /standalone sidebar/i;
 
 	// run one attempt at a time, so a window that's created while the first
 	// attempt is failing waits for the flag to be saved, and several windows
@@ -70,7 +75,11 @@ export function openPendingWelcomePage(
 			await createWelcomeTab(tracker, { windowId: window.id });
 			await chrome.storage.local.remove(PendingKey);
 		}
-	}, error => tracker.exception(error));
+	}, error => {
+		if (!SidebarErrorPattern.test(error?.message)) {
+			tracker.exception(error);
+		}
+	});
 
 	return lastAttempt;
 }

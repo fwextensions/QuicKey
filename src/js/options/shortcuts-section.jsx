@@ -87,11 +87,11 @@ export default class ShortcutSection extends React.Component {
 					<RadioGroup
 						id={k.SpaceBehavior.Key}
 						value={settings[k.SpaceBehavior.Key]}
-						label={<span>Press <kbd>space</kbd> to:</span>}
+						label={<span>Press <kbd translate="no">space</kbd> to:</span>}
 						onChange={onChange}
 					>
 						<RadioButton
-							label={<span>Select the next item (include <b>shift</b> to select the previous one)</span>}
+							label={<span>Select the next item (include <b translate="no">shift</b> to select the previous one)</span>}
 							value={k.SpaceBehavior.Select}
 						/>
 						<RadioButton
@@ -108,7 +108,7 @@ export default class ShortcutSection extends React.Component {
 				<RadioGroup
 					id={k.EscBehavior.Key}
 					value={settings[k.EscBehavior.Key]}
-					label={<span>Press <kbd>esc</kbd> to:</span>}
+					label={<span>Press <kbd translate="no">esc</kbd> to:</span>}
 					onChange={onChange}
 				>
 					<RadioButton
@@ -123,7 +123,7 @@ export default class ShortcutSection extends React.Component {
 					>
 						{k.IsFirefox &&
 							<div className="subtitle">
-								Firefox always closes the menu when <kbd>esc</kbd> is pressed.
+								Firefox always closes the menu when <kbd translate="no">esc</kbd> is pressed.
 							</div>
 						}
 					</RadioButton>
@@ -133,7 +133,7 @@ export default class ShortcutSection extends React.Component {
 					<RadioGroup
 						id={k.HomeEndBehavior.Key}
 						value={settings[k.HomeEndBehavior.Key]}
-						label={<span>Press <kbd>home</kbd> or <kbd>end</kbd> to:</span>}
+						label={<span>Press <kbd translate="no">home</kbd> or <kbd translate="no">end</kbd> to:</span>}
 						onChange={onChange}
 					>
 						<RadioButton

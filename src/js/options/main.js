@@ -2,6 +2,8 @@
 	// any other module code runs (it was a separate script tag under webpack)
 import "@/lib/error-queue";
 import "@/lib/error-handler";
+	// patch the DOM before React touches it, so a translated page doesn't go blank
+import "./translation-guard";
 import React from "react";
 import {createRoot} from "react-dom/client";
 import {setup} from "goober";

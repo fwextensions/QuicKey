@@ -8,6 +8,7 @@ import { openWelcomePage, openPendingWelcomePage } from "@/background/welcome-pa
 const PendingKey = "welcomePagePending";
 const WelcomeURL = `chrome-extension://${chrome.runtime.id}/options.html#/popup?welcome-v2`;
 const NoWindowError = new Error("No current window");
+const SidebarError = new Error("Tab creation is restricted in standalone sidebar mode.");
 const NormalWindow = { id: 7, type: "normal", incognito: false };
 
 let tracker;
@@ -99,6 +100,25 @@ describe("welcome page", () => {
 		await openPendingWelcomePage({ ...NormalWindow, id: 8 }, tracker);
 
 		expect(createTab).toHaveBeenLastCalledWith({ url: WelcomeURL, windowId: 8 });
+		expect(await getPending()).toBeUndefined();
+	});
+
+		// Edge's standalone sidebar looks like a normal window to onCreated, so
+		// each one it opens retries and fails
+	it("doesn't report the sidebar error again on each retry", async () => {
+		createTab.mockRejectedValue(SidebarError);
+		await openWelcomePage(tracker);
+		await openPendingWelcomePage(NormalWindow, tracker);
+		await openPendingWelcomePage({ ...NormalWindow, id: 8 }, tracker);
+
+		expect(createTab).toHaveBeenCalledTimes(3);
+		expect(tracker.exception).toHaveBeenCalledExactlyOnceWith(SidebarError);
+		expect(await getPending()).toBe(true);
+
+		createTab.mockResolvedValue({ id: 1 });
+		await openPendingWelcomePage({ ...NormalWindow, id: 9 }, tracker);
+
+		expect(createTab).toHaveBeenLastCalledWith({ url: WelcomeURL, windowId: 9 });
 		expect(await getPending()).toBeUndefined();
 	});
 

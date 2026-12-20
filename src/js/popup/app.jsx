@@ -927,7 +927,8 @@ export default class App extends React.Component {
 		const movedTab = await moveTabNextTo(tab, direction, activeTab);
 
 		if (!movedTab) {
-				// the tab's already where the user is trying to move it
+				// the tab's already where the user is trying to move it, or
+				// nothing was selected
 			return;
 		}
 
@@ -1444,6 +1445,15 @@ export default class App extends React.Component {
 		message,
 		...payload}) =>
 	{
+			// the port and event controller listeners are added in
+			// componentDidMount(), before updateSettings() has replaced the
+			// defaults, which have no shortcutsByID.  a modifySelected that
+			// arrives in that gap, from a shortcut pressed as the popup opens,
+			// would throw in updateMRUModifier() and drop the press.  once the
+			// settings are in, this waits only a microtask, and messages are
+			// still handled in the order they arrive.
+		await this.settingsPromise;
+
 		switch (message) {
 			case "modifySelected":
 				const {navigatingRecents, direction, screenTab} = payload;

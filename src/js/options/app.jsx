@@ -5,6 +5,7 @@ import GeneralSection from "./general-section";
 import PopupSection from "./popup-section";
 import ShortcutsSection from "./shortcuts-section";
 import AboutSection from "./about-section";
+import SectionErrorBoundary from "./section-error-boundary";
 import Shortcut from "./shortcut";
 import {OptionsContext} from "./options-provider";
 import * as k from "@/background/constants";
@@ -88,28 +89,30 @@ export default function OptionsApp() {
 				</SectionList>
 
 				<Sections selected={selectedSection}>
-					<Routes>
-						<Route
-							index
-							element={<GeneralSection />}
-						/>
-						<Route
-							path="general"
-							element={<GeneralSection />}
-						/>
-						<Route
-							path="popup"
-							element={<PopupSection />}
-						/>
-						<Route
-							path="shortcuts"
-							element={<ShortcutsSection />}
-						/>
-						<Route
-							path="about"
-							element={<AboutSection />}
-						/>
-					</Routes>
+					<SectionErrorBoundary key={selectedSection}>
+						<Routes>
+							<Route
+								index
+								element={<GeneralSection />}
+							/>
+							<Route
+								path="general"
+								element={<GeneralSection />}
+							/>
+							<Route
+								path="popup"
+								element={<PopupSection />}
+							/>
+							<Route
+								path="shortcuts"
+								element={<ShortcutsSection />}
+							/>
+							<Route
+								path="about"
+								element={<AboutSection />}
+							/>
+						</Routes>
+					</SectionErrorBoundary>
 				</Sections>
 			</div>
 		</main>

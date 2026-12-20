@@ -88,7 +88,8 @@ export default forwardRef(function Key(
 		label = label.toUpperCase();
 	}
 
-	return <kbd ref={ref} className={`${className} ${props.className || ""}`}>
+		// don't let page translators rename keys like "end" or "home"
+	return <kbd ref={ref} className={`${className} ${props.className || ""}`} translate="no">
 		<span>{label}</span>
 	</kbd>;
 });
