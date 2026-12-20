@@ -196,7 +196,7 @@ button.copy {
 }
 
 .hero h1 {
-	margin: 16px 0 20px;
+	margin: 0 0 20px;
 	font-size: clamp(34px, 5vw, 48px);
 	line-height: 1.1;
 	letter-spacing: -0.02em;
@@ -227,7 +227,7 @@ button.copy {
 .glide {
 	max-width: 100%;
 	overflow: hidden;
-	border-radius: 14px;
+	border-radius: 8px;
 	line-height: 0;
 	box-shadow: 0 12px 32px rgba(10, 25, 80, 0.18);
 }
@@ -318,6 +318,10 @@ button.copy {
 	background: var(--accent);
 }
 
+.toc {
+	margin-bottom: 48px;
+}
+//
 .toc-title {
 	margin: 0 0 12px;
 	color: var(--text-faint);

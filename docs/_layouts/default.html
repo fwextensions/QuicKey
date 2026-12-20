@@ -54,7 +54,6 @@
     {% if page.url == "/" %}
     <section class="hero">
       <div class="hero-text">
-        <p class="hero-eyebrow">The quick tab switcher for <span class="browser-name">Chrome</span></p>
         <h1>Jump to any tab by typing a few letters</h1>
         <p class="hero-tagline">{{ site.tagline }}.  No mouse needed.</p>
         <p class="hero-actions">
@@ -90,15 +89,16 @@
 
     <div class="page">
       <aside class="sidebar" hidden>
+        <nav class="toc" aria-label="On this page" hidden>
+          <p class="toc-title">On this page</p>
+          <ul></ul>
+        </nav>
+		<p class="toc-title">Show shortcuts for</p>
         <div class="os-switch" role="group" aria-label="Show keyboard shortcuts for" hidden>
           <button type="button" data-os="win">Windows</button>
           <button type="button" data-os="mac">macOS</button>
           <button type="button" data-os="linux">Linux</button>
         </div>
-        <nav class="toc" aria-label="On this page" hidden>
-          <p class="toc-title">On this page</p>
-          <ul></ul>
-        </nav>
       </aside>
 
       <main class="content">
