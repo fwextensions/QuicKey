@@ -32,7 +32,7 @@ npm run test:watch    # watch mode
   module graphs sharing one chrome fake and one lock manager.
 - **`test/setup.js`** — installs the fakes as globals and mocks the analytics
   trackers before any source module loads. Registered via `setupFiles` in
-  `vitest.config.js`.
+  `vitest.config.mjs`.
 
 ## Writing tests
 
