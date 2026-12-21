@@ -1,0 +1,8 @@
+---
+import { OSNames } from "../data/shortcuts.js";
+
+const { label = "Show shortcuts for" } = Astro.props;
+---
+<div class="os-switch" role="group" aria-label={label}>
+	{OSNames.map(([id, name]) => <button type="button" data-os={id} aria-pressed="false">{name}</button>)}
+</div>

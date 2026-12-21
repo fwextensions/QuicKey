@@ -1,4 +1,7 @@
 ---
+
+layout: ../layouts/Doc.astro
+
 ---
 
 # QuicKey

@@ -1,4 +1,4 @@
-<img src="docs/img/screenshot-1.png" width="640" alt="QuicKey search results">
+<img src="website/public/img/screenshot-1.png" width="640" alt="QuicKey search results">
 
 # *QuicKey*
 
@@ -17,7 +17,7 @@
 
 Install *QuicKey* from the <a href="https://chrome.google.com/webstore/detail/quickey-–-the-quick-tab-s/ldlghkoiihaelfnggonhjnfiabmaficg">Chrome Web Store</a>.
 
-Once the extension is installed, you can click the <img src="docs/img/icon-38.png" height="19"> button on the toolbar to open the search box.  But if you like this extension, you'll probably prefer using the default keyboard shortcut listed above.
+Once the extension is installed, you can click the <img src="website/public/img/icon-38.png" height="19"> button on the toolbar to open the search box.  But if you like this extension, you'll probably prefer using the default keyboard shortcut listed above.
 
 You can customize the shortcut key by right-clicking the *QuicKey* icon and selecting *Options*.  Or manually add a <b><kbd>ctrl</kbd><kbd>tab</kbd></b> [keyboard shortcut](ctrl-tab).
 
@@ -54,7 +54,7 @@ You can also view each tab as you navigate through the recents list, taking as l
     * Press <b><kbd>alt</kbd><kbd>A</kbd></b> again to switch back to the tab you initially started on.
 
 
-<img src="docs/img/mru-menu.gif" width="587">
+<img src="website/public/img/mru-menu.gif" width="587">
 
 
 ## Use <b><kbd>ctrl</kbd><kbd>tab</kbd></b> to switch between recent tabs
@@ -94,9 +94,9 @@ If you type more than 28 letters, which should be plenty to find the right tab, 
 
 ## Customize shortcuts and other options
 
-To customize how *QuicKey* behaves, click the <img src="docs/img/gear.svg" height="16"> icon in the popup window or menu, or right-click its toolbar icon <img src="docs/img/icon-38.png" height="19"> and select *Options*:
+To customize how *QuicKey* behaves, click the <img src="website/public/img/gear.svg" height="16"> icon in the popup window or menu, or right-click its toolbar icon <img src="website/public/img/icon-38.png" height="19"> and select *Options*:
 
-<img src="docs/img/options-in-menu.png" width="208">
+<img src="website/public/img/options-in-menu.png" width="208">
 
 There you can:
 
@@ -124,15 +124,15 @@ You can also limit searching for tabs to the current browser window.
 
 To close the selected tab, press <b><kbd>ctrl</kbd><kbd>W</kbd></b> (<b><kbd>cmd</kbd><kbd>ctrl</kbd><kbd>W</kbd></b> on macOS, <b><kbd>ctrl</kbd><kbd>alt</kbd><kbd>W</kbd></b> on Linux).  Or hover over a tab and click the close button on the right side of the list:
 
-<img src="docs/img/close-button.png" width="624" alt="Close button">
+<img src="website/public/img/close-button.png" width="624" alt="Close button">
 
-When you open *QuicKey*, the 25 most recently closed tabs are listed below the recent tabs and shown in a faded state with a <img src="docs/img/history.svg" height="16"> icon:
+When you open *QuicKey*, the 25 most recently closed tabs are listed below the recent tabs and shown in a faded state with a <img src="website/public/img/history.svg" height="16"> icon:
 
-<img src="docs/img/closed-tab.png" width="624" alt="Closed tab">
+<img src="website/public/img/closed-tab.png" width="624" alt="Closed tab">
 
 They are also returned when you type a query, though their rank in the list of results is lower than open tabs.  Click a closed tab to reopen it in its original location and with all of its browsing history intact.
 
-If you don't want any closed tabs to be shown, open the *QuicKey options* page and uncheck *Include recently closed tabs in the search results* in the *General* section.  You can also remove the selected closed tab from the browser's history by pressing <b><kbd>ctrl</kbd><kbd>W</kbd></b> (<b><kbd>cmd</kbd><kbd>ctrl</kbd><kbd>W</kbd></b> on macOS) or by clicking its <img src="docs/img/clear.svg" height="16"> button on the right side of the list. 
+If you don't want any closed tabs to be shown, open the *QuicKey options* page and uncheck *Include recently closed tabs in the search results* in the *General* section.  You can also remove the selected closed tab from the browser's history by pressing <b><kbd>ctrl</kbd><kbd>W</kbd></b> (<b><kbd>cmd</kbd><kbd>ctrl</kbd><kbd>W</kbd></b> on macOS) or by clicking its <img src="website/public/img/clear.svg" height="16"> button on the right side of the list. 
 
 
 ## Move tabs
@@ -154,7 +154,7 @@ A tab that has the same title as other open tabs will display a number to indica
 
 To find a bookmark, type <b><kbd>/</kbd><kbd>b</kbd><kbd>space</kbd></b> in the search box, and then part of the bookmark's name or URL.
 
-<img src="docs/img/search-bookmarks.png" width="656" alt="Search bookmarks">
+<img src="website/public/img/search-bookmarks.png" width="656" alt="Search bookmarks">
 
   * Press <kbd>enter</kbd> to open the bookmark in the current tab.
   * Press <b><kbd>ctrl</kbd><kbd>enter</kbd></b> (<b><kbd>cmd</kbd><kbd>enter</kbd></b> on macOS) to open it in a new tab in the current window.
@@ -167,7 +167,7 @@ As soon as you type <b><kbd>/</kbd><kbd>b</kbd><kbd>space</kbd></b>, your bookma
 
 To find something in the last 2000 pages of your browser history, type <b><kbd>/</kbd><kbd>h</kbd><kbd>space</kbd></b> in the search box, and then part of the page's name or URL.
 
-<img src="docs/img/search-history.png" width="656" alt="Search history">
+<img src="website/public/img/search-history.png" width="656" alt="Search history">
 
 The same <b><kbd>ctrl</kbd><kbd>enter</kbd></b> (<b><kbd>cmd</kbd><kbd>enter</kbd></b> on macOS) and <b><kbd>shift</kbd><kbd>enter</kbd></b> shortcuts will open the visited page in a new tab or window.
 
@@ -176,29 +176,29 @@ As soon as you type <b><kbd>/</kbd><kbd>h</kbd><kbd>space</kbd></b>, the pages f
 
 ## Delete bookmarks and history items
 
-To delete the selected bookmark or history item, press <b><kbd>ctrl</kbd><kbd>W</kbd></b> (<b><kbd>cmd</kbd><kbd>ctrl</kbd><kbd>W</kbd></b> on macOS). Or hover over an item and click the <img src="docs/img/clear.svg" height="16"> button on the right side of the list. You'll be asked to confirm the deletion of bookmarks.
+To delete the selected bookmark or history item, press <b><kbd>ctrl</kbd><kbd>W</kbd></b> (<b><kbd>cmd</kbd><kbd>ctrl</kbd><kbd>W</kbd></b> on macOS). Or hover over an item and click the <img src="website/public/img/clear.svg" height="16"> button on the right side of the list. You'll be asked to confirm the deletion of bookmarks.
 
 
 ## Incognito mode
 
-To switch to incognito tabs as well as normal ones, click the <img src="docs/img/gear.svg" height="16"> icon in the popup, or right-click the *QuicKey* icon <img src="docs/img/icon-38.png" height="19"> and select *Options* from the menu:
+To switch to incognito tabs as well as normal ones, click the <img src="website/public/img/gear.svg" height="16"> icon in the popup, or right-click the *QuicKey* icon <img src="website/public/img/icon-38.png" height="19"> and select *Options* from the menu:
 
-<img src="docs/img/options-in-menu.png" width="208">
+<img src="website/public/img/options-in-menu.png" width="208">
 
 Scroll to the very bottom of the *General* section and then click the *Change incognito settings* button.  On the extensions page that opens, scroll down to the *Allow in incognito* option and click the toggle button:
 
-<img src="docs/img/incognito-option.png" width="624" alt="Incognito option">
+<img src="website/public/img/incognito-option.png" width="624" alt="Incognito option">
 
 Tabs in incognito mode display the incognito icon under the page's favicon, so you can distinguish a normal tab from an incognito one with the same title:
 
-<img src="docs/img/incognito-tab.png" width="624" alt="Incognito tab">
+<img src="website/public/img/incognito-tab.png" width="624" alt="Incognito tab">
 
 
 ## Dark mode
 
 *QuicKey* will respond to changes in your computer's dark mode setting with darker colors that match your browser's user interface.
 
-<img src="docs/img/dark-mode.png" width="522">
+<img src="website/public/img/dark-mode.png" width="522">
 
 
 ## Copy a URL or title
@@ -226,7 +226,7 @@ View the changes in [previous releases](https://fwextensions.github.io/QuicKey/r
 
 ## Credits
 
-The <img src="docs/img/gear.svg" height="16">, <img src="docs/img/search.svg" height="16">, <img src="docs/img/alert.svg" height="16">, <img src="docs/img/window.svg" height="16"> and <img src="docs/img/clear.svg" height="16"> icons are from the [Octicons](https://octicons.github.com/) set, used under the [MIT License](http://opensource.org/licenses/MIT).  The <img src="docs/img/history.svg" height="16"> icon is from the [Material Icons](https://material.io/tools/icons/) set, used under the [Apache License](https://www.apache.org/licenses/LICENSE-2.0.html).
+The <img src="website/public/img/gear.svg" height="16">, <img src="website/public/img/search.svg" height="16">, <img src="website/public/img/alert.svg" height="16">, <img src="website/public/img/window.svg" height="16"> and <img src="website/public/img/clear.svg" height="16"> icons are from the [Octicons](https://octicons.github.com/) set, used under the [MIT License](http://opensource.org/licenses/MIT).  The <img src="website/public/img/history.svg" height="16"> icon is from the [Material Icons](https://material.io/tools/icons/) set, used under the [Apache License](https://www.apache.org/licenses/LICENSE-2.0.html).
 
 The string ranking algorithm is modeled on [Quicksilver](https://github.com/quicksilver/Quicksilver/blob/master/Quicksilver/Code-QuickStepCore/QSense.m)'s code.
 

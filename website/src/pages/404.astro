@@ -1,0 +1,20 @@
+---
+import Base from "../layouts/Base.astro";
+import Keys from "../components/Keys.astro";
+import { shortcuts } from "../data/shortcuts.js";
+import { url } from "../data/site.js";
+---
+<Base title="Page not found" bodyClass="doc">
+	<div class="page">
+		<main class="content">
+			<h1>That page isn't here</h1>
+			<p class="lead">It may have moved when the site was reorganized.  One of these is probably what you're looking for:</p>
+			<ul>
+				<li><a href={url("/")}>The <em>QuicKey</em> home page</a></li>
+				<li><a href={url("/guide/")}>The guide</a> to everything <em>QuicKey</em> can do</li>
+				<li><a href={url("/shortcuts/")}>The shortcut cheat sheet</a></li>
+				<li><a href={url("/ctrl-tab/")}>How to set up <Keys combo={shortcuts.ctrlTab} /></a> as the <em>QuicKey</em> shortcut</li>
+			</ul>
+		</main>
+	</div>
+</Base>
