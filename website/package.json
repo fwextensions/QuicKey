@@ -9,7 +9,6 @@
   },
   "devDependencies": {
     "@astrojs/markdown-remark": "^7.4.0",
-    "@fontsource-variable/space-grotesk": "^5.3.1",
     "astro": "^7.5.2"
   }
 }

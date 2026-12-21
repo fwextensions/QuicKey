@@ -1,6 +1,6 @@
 /* The site follows the OS color scheme.  Every color is defined once here as
-   a light-dark() pair, and the accent comes from the color QuicKey uses to
-   highlight matched letters in its own popup. */
+   a light-dark() pair.  The accent is the dark gray of the QuicKey icon, which
+   flips to a light gray in dark mode. */
 
 :root {
 	color-scheme: light dark;
@@ -13,15 +13,15 @@
 	--text: light-dark(#1b1f2a, #e8eaf0);
 	--text-soft: light-dark(#4a5263, #b4bacb);
 	--text-faint: light-dark(#5b6475, #a0a7b8);
-	--accent: light-dark(#3730a3, #b9b4ff);
-	--accent-hover: light-dark(#28227d, #d6d3ff);
-	--on-accent: light-dark(#ffffff, #14122e);
-	--accent-tint: light-dark(#eeeefb, #1c1b3a);
-	--accent-border: light-dark(#cbc9f1, #3a3870);
+	--accent: light-dark(#333333, #e6e6e6);
+	--accent-hover: light-dark(#111111, #ffffff);
+	--on-accent: light-dark(#ffffff, #1a1a1a);
+	--accent-tint: light-dark(#eef0f4, #1d212b);
+	--accent-border: light-dark(#c6ccda, #454b5e);
 	--shadow: light-dark(rgba(20, 24, 60, 0.16), rgba(0, 0, 0, 0.5));
 
 	--font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
-	--font-display: "Space Grotesk Variable", var(--font-body);
+	--font-display: var(--font-body);
 	--font-mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
 	--page-width: 1120px;
 }
@@ -50,13 +50,25 @@ body {
 	line-height: 1.6;
 }
 
+/* the accent is close to the text color, so links are underlined */
 a {
 	color: var(--accent);
-	text-decoration: none;
+	text-decoration: underline;
+	text-decoration-color: var(--text-faint);
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.18em;
 }
 
 a:hover, a:focus-visible {
 	color: var(--accent-hover);
+	text-decoration-color: currentColor;
+}
+
+.site-logo, .site-nav a, .button, .toc a, .site-footer p > a {
+	text-decoration: none;
+}
+
+.site-nav a:hover, .toc a:hover, .site-footer p > a:hover {
 	text-decoration: underline;
 }
 
@@ -191,7 +203,6 @@ html:not([data-os]) [data-os-only]:not([data-os-only~="win"]) {
 
 .site-logo:hover, .site-logo:focus-visible {
 	color: var(--text);
-	text-decoration: none;
 }
 
 .site-nav {
@@ -239,7 +250,6 @@ html:not([data-os]) [data-os-only]:not([data-os-only~="win"]) {
 	border-color: var(--accent-hover);
 	color: var(--on-accent);
 	background: var(--accent-hover);
-	text-decoration: none;
 }
 
 .button-large {
