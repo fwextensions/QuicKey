@@ -414,9 +414,22 @@ button.copy {
 	vertical-align: middle;
 }
 
+/* screenshots that are on a line of their own in the markdown */
+.content > img {
+	display: block;
+	margin: 24px 0;
+	border: 1px solid var(--border);
+	border-radius: 8px;
+}
+
 .content p > img:only-child, .content li > img {
 	border: 1px solid var(--border);
 	border-radius: 8px;
+}
+
+.content li > img {
+	display: block;
+	margin: 16px 0 0;
 }
 
 code {
