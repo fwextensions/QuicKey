@@ -29,8 +29,12 @@
         api_host: 'https://us.i.posthog.com',
         defaults: '2026-08-30',
           // pageviews and page leaves are enough for this site, and clicks
-          // on the install buttons are captured explicitly below
+          // on the install buttons are captured explicitly below.  turning
+          // off surveys and dead clicks also keeps the SDK from loading the
+          // extra scripts for them.
         autocapture: false,
+        capture_dead_clicks: false,
+        disable_surveys: true,
         disable_session_recording: true
       });
     </script>
