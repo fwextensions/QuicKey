@@ -3,6 +3,7 @@
 title: QuicKey
 image: img/og-image.png
 comments: true
+os_switch: true
 
 ---
 
