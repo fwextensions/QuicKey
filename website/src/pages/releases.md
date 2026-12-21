@@ -1,6 +1,7 @@
 ---
 
-title: QuicKey
+layout: ../layouts/Doc.astro
+title: Release history
 comments: true
 
 ---

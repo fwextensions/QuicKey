@@ -1,6 +1,7 @@
 ---
 
-title: QuicKey
+layout: ../layouts/Doc.astro
+title: Support
 comments: true
 
 ---

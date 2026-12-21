@@ -1,6 +1,7 @@
 ---
 
-title: QuicKey
+layout: ../layouts/Doc.astro
+title: Use ctrl-tab as a QuicKey shortcut
 comments: true
 os_switch: true
 

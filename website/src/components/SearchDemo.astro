@@ -1,0 +1,307 @@
+---
+// A working imitation of the QuicKey popup.  Results are ranked by the
+// extension's own scoring code, imported from ../src/js via the @ alias.
+import { demoTabs } from "../data/demo-tabs.js";
+import { searchTabs, resultsHTML } from "../scripts/demo-search.js";
+
+const initialQuery = "qk";
+const examples = ["qk", "gd", "pull"];
+---
+<div class="demo">
+	<p class="demo-hint">
+		Try it.  Type a few letters, like{" "}
+		{examples.map((query, i) => <>{i > 0 && (i < examples.length - 1 ? ", " : " or ")}<button type="button" data-query={query}><kbd>{query}</kbd></button></>)},
+		then press <kbd>↓</kbd> and <kbd>enter</kbd>.
+	</p>
+	<div class="popup">
+		<div class="popup-search">
+			<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M16 16l5 5"></path></svg>
+			<input
+				type="text"
+				role="combobox"
+				aria-label="Search the sample tabs"
+				aria-expanded="true"
+				aria-controls="demo-results"
+				aria-autocomplete="list"
+				aria-activedescendant="demo-option-0"
+				placeholder="Search tabs"
+				autocomplete="off"
+				autocapitalize="off"
+				spellcheck="false"
+				value={initialQuery}
+			>
+		</div>
+		<ul id="demo-results" class="popup-results" role="listbox" aria-label="Sample tabs" set:html={resultsHTML(searchTabs(demoTabs, initialQuery))} />
+		<p class="popup-empty" hidden>No matching tabs</p>
+	</div>
+	<p class="demo-status" role="status">&nbsp;</p>
+</div>
+
+<script>
+	import { demoTabs } from "../data/demo-tabs.js";
+	import { searchTabs, resultsHTML } from "../scripts/demo-search.js";
+
+	const demo = document.querySelector(".demo");
+	const input = demo.querySelector("input");
+	const list = demo.querySelector(".popup-results");
+	const empty = demo.querySelector(".popup-empty");
+	const status = demo.querySelector(".demo-status");
+		// kept in most-recently-used order, like the tabs in the real popup
+	let recents = [...demoTabs];
+	let results = [];
+	let selected = 0;
+
+	function render()
+	{
+		list.innerHTML = resultsHTML(results, selected);
+		list.hidden = !results.length;
+		empty.hidden = !!results.length;
+
+		if (results.length) {
+			input.setAttribute("aria-activedescendant", `demo-option-${selected}`);
+			list.children[selected].scrollIntoView({ block: "nearest" });
+		} else {
+			input.removeAttribute("aria-activedescendant");
+		}
+	}
+
+	function search()
+	{
+		results = searchTabs(recents, input.value);
+		selected = 0;
+		render();
+	}
+
+	function select(
+		index)
+	{
+		if (results.length) {
+			selected = Math.max(0, Math.min(results.length - 1, index));
+			render();
+		}
+	}
+
+	function switchToTab(
+		item)
+	{
+		if (item) {
+			const tab = recents.find(({ displayURL }) => displayURL === item.displayURL);
+
+				// the tab that was switched to becomes the most recent one
+			recents = [tab, ...recents.filter((other) => other !== tab)];
+			status.textContent = `Switched to “${tab.title}”.  It's now first in the recent tabs.`;
+			input.value = "";
+			search();
+		}
+	}
+
+	input.addEventListener("input", () => {
+		status.innerHTML = "&nbsp;";
+		search();
+	});
+
+	input.addEventListener("keydown", (event) => {
+		switch (event.key) {
+			case "ArrowDown":
+				select(selected + 1);
+				break;
+
+			case "ArrowUp":
+				select(selected - 1);
+				break;
+
+			case "Enter":
+				switchToTab(results[selected]);
+				break;
+
+			case "Escape":
+				if (!input.value) {
+						// nothing to clear, so let the key through
+					return;
+				}
+
+				input.value = "";
+				search();
+				break;
+
+			default:
+				return;
+		}
+
+		event.preventDefault();
+	});
+
+	list.addEventListener("click", (event) => {
+		const item = event.target.closest("li");
+
+		if (item) {
+			switchToTab(results[item.dataset.index]);
+			input.focus();
+		}
+	});
+
+	for (const button of demo.querySelectorAll("button[data-query]")) {
+		button.addEventListener("click", () => {
+			input.value = button.dataset.query;
+			status.innerHTML = "&nbsp;";
+			search();
+			input.focus();
+		});
+	}
+
+	results = searchTabs(recents, input.value);
+</script>
+
+<style is:global>
+	/* global because the result rows are rendered from a string */
+
+	.demo {
+		max-width: 660px;
+		margin: 0 auto;
+	}
+
+	.demo-hint {
+		margin: 0 0 14px;
+		color: var(--text-soft);
+		font-size: 14px;
+		text-align: center;
+	}
+
+	.demo-hint button {
+		padding: 0;
+		border: 0;
+		border-radius: 5px;
+		background: none;
+		font: inherit;
+		cursor: pointer;
+	}
+
+	.demo-hint button:hover kbd {
+		border-color: var(--accent);
+		color: var(--accent);
+	}
+
+	.demo-status {
+		margin: 12px 0 0;
+		color: var(--text-soft);
+		font-size: 14px;
+		text-align: center;
+	}
+
+	/* these colors come from the extension's popup.css */
+	.popup {
+		--popup-bg: light-dark(#ffffff, #202124);
+		--popup-text: light-dark(#000000, #ffffff);
+		--popup-url: light-dark(#666666, #a8abb3);
+		--popup-rule: light-dark(#dddddd, #555555);
+		--popup-selected: light-dark(#ebebeb, #444547);
+		--popup-match: light-dark(#28208f, hsl(240, 80%, 88%));
+		--popup-url-match: light-dark(#5a54b8, hsl(240, 80%, 84%));
+
+		padding: 6px;
+		border: 1px solid var(--border-strong);
+		border-radius: 8px;
+		color: var(--popup-text);
+		background: var(--popup-bg);
+		box-shadow: 0 24px 60px var(--shadow);
+		font-size: 16px;
+		line-height: 1.35;
+		text-align: left;
+	}
+
+	.popup:focus-within {
+		border-color: var(--accent);
+	}
+
+	.popup-search {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		margin-bottom: 6px;
+		padding: 0 8px;
+		border-bottom: 1px solid var(--popup-rule);
+		color: #888;
+	}
+
+	.popup-search input {
+		flex: 1 1 auto;
+		min-width: 0;
+		height: 44px;
+		padding: 0;
+		border: 0;
+		outline: 0;
+		color: var(--popup-match);
+		background: transparent;
+		font: inherit;
+		font-size: 18px;
+		font-weight: 700;
+	}
+
+	.popup-search input::placeholder {
+		color: var(--popup-url);
+		font-style: italic;
+		font-weight: 400;
+	}
+
+	.popup-results, .popup-empty {
+		/* room for 5 rows, so the page doesn't move as the results change */
+		height: 270px;
+		margin: 0;
+	}
+
+	.popup-results {
+		overflow-y: auto;
+		padding: 0;
+		list-style: none;
+		scrollbar-width: thin;
+	}
+
+	.popup-results li {
+		position: relative;
+		padding: 6px 8px 7px 38px;
+		cursor: default;
+	}
+
+	.popup-results li.selected {
+		background: var(--popup-selected);
+	}
+
+	.popup-results .favicon {
+		position: absolute;
+		top: 9px;
+		left: 9px;
+		width: 18px;
+		height: 18px;
+		border-radius: 4px;
+		color: #fff;
+		font-size: 11px;
+		font-weight: 700;
+		line-height: 18px;
+		text-align: center;
+	}
+
+	.popup-results .title, .popup-results .url {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.popup-results .url {
+		color: var(--popup-url);
+		font-size: 14px;
+	}
+
+	.popup-results .title b {
+		color: var(--popup-match);
+	}
+
+	.popup-results .url b {
+		color: var(--popup-url-match);
+	}
+
+	.popup-empty {
+		padding: 24px 8px;
+		color: var(--popup-url);
+		text-align: center;
+	}
+</style>

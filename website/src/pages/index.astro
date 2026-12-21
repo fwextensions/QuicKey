@@ -1,0 +1,282 @@
+---
+import Base from "../layouts/Base.astro";
+import InstallButton from "../components/InstallButton.astro";
+import Keys from "../components/Keys.astro";
+import OsSwitch from "../components/OsSwitch.astro";
+import SearchDemo from "../components/SearchDemo.astro";
+import { shortcuts } from "../data/shortcuts.js";
+import { url } from "../data/site.js";
+
+const features = [
+	{
+		combos: [shortcuts.openPopup],
+		title: "Recent tabs menu",
+		text: "Hold the modifier and tap through the last 50 tabs you visited, in order of recency.  Release to switch.",
+		guide: "mru",
+	},
+	{
+		combos: [shortcuts.toggleRecent],
+		title: "Instant toggle",
+		text: "Flip between the two most recent tabs with one shortcut, without opening anything.",
+		guide: "mru",
+	},
+	{
+		combos: [shortcuts.focusSearch],
+		title: "Quicksilver-style search",
+		text: "Matches at the start of words and on capital letters rank higher, so a few letters find the right tab.",
+		guide: "search-for-a-tab-quickly",
+	},
+	{
+		combos: [shortcuts.searchBookmarks, shortcuts.searchHistory],
+		title: "Bookmarks and history",
+		text: "Search your bookmarks or the last 2000 pages of browser history from the same box.",
+		guide: "bookmarks",
+	},
+	{
+		combos: [shortcuts.closeTab],
+		title: "Close and reopen tabs",
+		text: "Close the selected tab from the list, and reopen any of the 25 most recently closed tabs where they were.",
+		guide: "close-and-reopen-tabs",
+	},
+	{
+		combos: [shortcuts.moveTabLeft, shortcuts.moveTabRight],
+		title: "Move tabs",
+		text: "Pull a tab from another window to the left or right of the current one without touching the mouse.",
+		guide: "move-tabs",
+	},
+];
+---
+<Base bodyClass="home">
+	<main>
+		<section class="hero">
+			<h1>Every tab, a few keystrokes away</h1>
+			<p class="hero-tagline">QuicKey adds keyboard shortcuts to Chrome for switching tabs with a Quicksilver-style search or a most recently used menu.  No mouse needed.</p>
+			<p class="hero-actions">
+				<InstallButton location="hero" large note />
+				<a class="button button-large button-secondary" href={url("/guide/")}>Read the guide</a>
+			</p>
+		</section>
+
+		<section class="demo-section" aria-label="Search demo">
+			<SearchDemo />
+		</section>
+
+		<section class="features" aria-labelledby="features-title">
+			<div class="features-header">
+				<h2 id="features-title">Six ways to stay on the keyboard</h2>
+				<div class="features-os">
+					<span id="features-os-label">Shortcuts for</span>
+					<OsSwitch label="Show shortcuts for" />
+				</div>
+			</div>
+			<ul class="feature-cards">
+				{features.map(({ combos, title, text, guide }) => (
+					<li>
+						<div class="feature-keys">{combos.map((combo) => <Keys combo={combo} />)}</div>
+						<h3><a href={url(`/guide/#${guide}`)}>{title}</a></h3>
+						<p>{text}</p>
+					</li>
+				))}
+			</ul>
+			<p class="features-more">See every default shortcut on the <a href={url("/shortcuts/")}>cheat sheet</a>.</p>
+		</section>
+
+		<section class="callout">
+			<div>
+				<h2>Want it on <Keys combo={shortcuts.ctrlTab} />?</h2>
+				<p>With a little extra work, QuicKey can respond to the Holy Grail of keyboard shortcuts.</p>
+			</div>
+			<a class="button button-large button-secondary" href={url("/ctrl-tab/")}>Learn how</a>
+		</section>
+	</main>
+
+	<script is:inline define:vars={{ guideURL: url("/guide/") }}>
+			// the guide used to be this page, so send links to its sections,
+			// like /#bookmarks, on to where they live now
+		if (location.hash.length > 1 && !document.getElementById(location.hash.slice(1))) {
+			location.replace(guideURL + location.hash);
+		}
+	</script>
+</Base>
+
+<style>
+	.hero {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 22px;
+		max-width: 880px;
+		margin: 0 auto;
+		padding: 72px 32px 40px;
+		text-align: center;
+	}
+
+	.hero h1 {
+		margin: 0;
+		font-family: var(--font-display);
+		font-size: clamp(40px, 7vw, 64px);
+		line-height: 1.05;
+		letter-spacing: -0.02em;
+	}
+
+	.hero-tagline {
+		max-width: 620px;
+		margin: 0;
+		color: var(--text-soft);
+		font-size: 19px;
+		line-height: 1.55;
+	}
+
+	.hero-actions {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 12px 16px;
+		margin: 6px 0 0;
+	}
+
+	.demo-section {
+		padding: 16px 32px 88px;
+	}
+
+	.features {
+		max-width: var(--page-width);
+		margin: 0 auto;
+	}
+
+	.features {
+		padding: 0 40px 72px;
+	}
+
+	.features-header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px 24px;
+		margin-bottom: 24px;
+	}
+
+	.features-header h2 {
+		margin: 0;
+		font-family: var(--font-display);
+		font-size: 28px;
+		letter-spacing: -0.01em;
+	}
+
+	.features-os {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		color: var(--text-faint);
+		font-size: 14px;
+	}
+
+	.feature-cards {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+		gap: 20px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.feature-cards li {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		padding: 26px;
+		border: 1px solid var(--border);
+		border-radius: 14px;
+		background: var(--surface);
+	}
+
+	.feature-keys {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px 14px;
+		min-height: 27px;
+		font-size: 17px;
+	}
+
+	.feature-cards h3 {
+		margin: 4px 0 0;
+		font-family: var(--font-display);
+		font-size: 21px;
+	}
+
+	.feature-cards h3 a {
+		color: inherit;
+		text-decoration: none;
+	}
+
+	.feature-cards h3 a:hover {
+		text-decoration: underline;
+	}
+
+	.feature-cards p {
+		margin: 0;
+		color: var(--text-soft);
+	}
+
+	.features-more {
+		margin: 24px 0 0;
+		color: var(--text-soft);
+	}
+
+	.callout {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 20px 32px;
+		max-width: calc(var(--page-width) - 80px);
+		margin: 0 auto 88px;
+		padding: 32px 36px;
+		border: 1px solid var(--accent-border);
+		border-radius: 14px;
+		background: var(--accent-tint);
+	}
+
+	.callout > div {
+		flex: 1 1 420px;
+		min-width: 0;
+	}
+
+	.callout h2 {
+		margin: 0 0 6px;
+		font-family: var(--font-display);
+		font-size: 26px;
+	}
+
+	.callout p {
+		margin: 0;
+		color: var(--text-soft);
+	}
+
+	@media (max-width: 1200px) {
+		.callout {
+			margin-left: 40px;
+			margin-right: 40px;
+		}
+	}
+
+	@media (max-width: 900px) {
+		.hero {
+			padding: 48px 20px 32px;
+		}
+
+		.demo-section {
+			padding: 8px 20px 64px;
+		}
+
+		.features {
+			padding: 0 20px 56px;
+		}
+
+		.callout {
+			margin: 0 20px 64px;
+			padding: 26px 24px;
+		}
+	}
+</style>

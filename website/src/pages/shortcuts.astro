@@ -1,0 +1,207 @@
+---
+import Base from "../layouts/Base.astro";
+import Keys from "../components/Keys.astro";
+import OsSwitch from "../components/OsSwitch.astro";
+import { groups, shortcuts } from "../data/shortcuts.js";
+import { url } from "../data/site.js";
+---
+<Base
+	title="Shortcut cheat sheet"
+	description="Every default QuicKey keyboard shortcut on one page, grouped by task, for Windows, macOS and Linux."
+	bodyClass="cheat-sheet"
+>
+	<main class="sheet">
+		<header class="sheet-header">
+			<div>
+				<h1>Shortcut cheat sheet</h1>
+				<p>Every default <em>QuicKey</em> shortcut on one page.  You can change most of them on the extension's <a href={url("/guide/#customize-shortcuts-and-other-options")}>options page</a>.</p>
+			</div>
+			<div class="sheet-os">
+				<span>Shortcuts for</span>
+				<OsSwitch />
+			</div>
+		</header>
+
+		<nav class="sheet-nav" aria-label="Shortcut groups">
+			{groups.map(({ id, title }) => <a href={`#${id}`}>{title}</a>)}
+		</nav>
+
+		<div class="sheet-groups">
+			{groups.map(({ id, title, blurb, guide, rows }) => (
+				<section id={id} aria-labelledby={`${id}-title`}>
+					<h2 id={`${id}-title`}>{title}</h2>
+					<p class="blurb">{blurb}  <a href={url(`/guide/#${guide}`)} aria-label={`${title} in the guide`}>Details</a></p>
+					<dl>
+						{rows.map(({ combos, action }) => (
+							<div class="row">
+								<dt>{combos.map((combo) => <span class="combo"><Keys combo={combo} /></span>)}</dt>
+								<dd>{action}</dd>
+							</div>
+						))}
+					</dl>
+				</section>
+			))}
+		</div>
+
+		<p class="sheet-footnote">To put the recent tabs menu on <Keys combo={shortcuts.ctrlTab} />, follow the <a href={url("/ctrl-tab/")}>Ctrl-Tab setup</a> steps.</p>
+	</main>
+</Base>
+
+<style>
+	.sheet {
+		max-width: var(--page-width);
+		margin: 0 auto;
+		padding: 48px 40px 72px;
+	}
+
+	.sheet-header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: 20px 32px;
+	}
+
+	.sheet-header > div:first-child {
+		flex: 1 1 420px;
+		min-width: 0;
+	}
+
+	.sheet-header h1 {
+		margin: 0 0 8px;
+		font-family: var(--font-display);
+		font-size: 38px;
+		letter-spacing: -0.02em;
+	}
+
+	.sheet-header p {
+		max-width: 620px;
+		margin: 0;
+		color: var(--text-soft);
+		font-size: 17px;
+	}
+
+	.sheet-os {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		color: var(--text-faint);
+		font-size: 14px;
+	}
+
+	.sheet-nav {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px 22px;
+		margin: 28px 0 20px;
+		font-size: 15px;
+		font-weight: 500;
+	}
+
+	.sheet-nav a {
+		text-decoration: none;
+	}
+
+	.sheet-nav a:hover {
+		text-decoration: underline;
+	}
+
+	.sheet-groups {
+		columns: 2 440px;
+		column-gap: 20px;
+	}
+
+	section {
+		break-inside: avoid;
+		margin-bottom: 20px;
+		padding: 24px 26px 14px;
+		border: 1px solid var(--border);
+		border-radius: 12px;
+		background: var(--surface);
+		scroll-margin-top: 16px;
+	}
+
+	h2 {
+		margin: 0;
+		font-family: var(--font-display);
+		font-size: 21px;
+	}
+
+	.blurb {
+		margin: 4px 0 12px;
+		color: var(--text-soft);
+		font-size: 15px;
+	}
+
+	dl {
+		margin: 0;
+	}
+
+	.row {
+		display: flex;
+		align-items: baseline;
+		gap: 16px;
+		padding: 9px 0;
+		border-top: 1px solid var(--border);
+	}
+
+	dt {
+		display: flex;
+		flex: 0 0 46%;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 6px 0;
+		font-size: 16px;
+	}
+
+	.combo + .combo::before {
+		content: "or";
+		padding: 0 7px;
+		color: var(--text-faint);
+		font-size: 13px;
+	}
+
+	dd {
+		flex: 1 1 auto;
+		min-width: 0;
+		margin: 0;
+		font-size: 15px;
+	}
+
+	.sheet-footnote {
+		margin: 28px 0 0;
+		color: var(--text-soft);
+	}
+
+	@media (max-width: 900px) {
+		.sheet {
+			padding: 32px 20px 56px;
+		}
+	}
+
+	@media (max-width: 520px) {
+		.row {
+			flex-direction: column;
+			gap: 4px;
+		}
+	}
+
+	@media print {
+		.sheet {
+			padding: 0;
+		}
+
+		.sheet-nav, .sheet-os {
+			display: none;
+		}
+
+		.sheet-groups {
+			columns: 2;
+			margin-top: 20px;
+		}
+
+		section {
+			background: none;
+		}
+	}
+</style>

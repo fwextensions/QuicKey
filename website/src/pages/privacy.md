@@ -1,3 +1,10 @@
+---
+
+layout: ../layouts/Doc.astro
+title: Privacy policy
+
+---
+
 # *QuicKey* Privacy Policy
 
 When first installed, *QuicKey* asks for these permissions:
@@ -18,4 +25,4 @@ The complete *QuicKey* source code is available for inspection on [GitHub](https
 
 <br>
 
-[Return to the *QuicKey* homepage](/QuicKey/)
+[Return to the *QuicKey* homepage](../)

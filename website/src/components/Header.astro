@@ -1,0 +1,25 @@
+---
+import InstallButton from "./InstallButton.astro";
+import { site, url } from "../data/site.js";
+
+const links = [
+	["/guide/", "Guide"],
+	["/shortcuts/", "Shortcuts"],
+	["/ctrl-tab/", "Ctrl-Tab setup"],
+	["/releases/", "Releases"],
+	["/support/", "Support"],
+];
+const current = Astro.url.pathname;
+---
+<header class="site-header">
+	<div class="site-header-inner">
+		<a class="site-logo" href={url("/")}><img src={url("/img/icon-128.png")} alt="" width="30" height="30">QuicKey</a>
+		<nav class="site-nav" aria-label="Site">
+			{links.map(([path, label]) => (
+				<a href={url(path)} aria-current={current === url(path) ? "page" : undefined}>{label}</a>
+			))}
+			<a href={site.repo}>GitHub</a>
+		</nav>
+		<InstallButton location="nav" />
+	</div>
+</header>

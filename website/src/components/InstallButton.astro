@@ -1,0 +1,12 @@
+---
+import { site } from "../data/site.js";
+
+// location is reported with the click, so we can tell the buttons apart
+const { location, large = false, note = false } = Astro.props;
+---
+<a
+	class:list={["button", "install", { "button-large": large }]}
+	href={site.chromeStoreURL}
+	data-edge-href={site.edgeStoreURL}
+	data-install={location}
+>Add to <span class="browser-name">Chrome</span>{note && <span class="button-note">It's free</span>}</a>
