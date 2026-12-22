@@ -422,6 +422,11 @@ button.copy {
 	border-radius: 8px;
 }
 
+/* markdown images are wrapped in a paragraph */
+.content > p:has(> img[alt]:only-child) {
+	margin: 24px 0;
+}
+
 .content p > img:only-child, .content li > img {
 	border: 1px solid var(--border);
 	border-radius: 8px;
