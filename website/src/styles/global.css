@@ -189,7 +189,7 @@ html:not([data-os]) [data-os-only]:not([data-os-only~="win"]) {
 .site-logo {
 	display: flex;
 	align-items: center;
-	gap: 10px;
+	gap: 6px;
 	color: var(--text);
 	font-family: var(--font-display);
 	font-size: 19px;
@@ -197,8 +197,7 @@ html:not([data-os]) [data-os-only]:not([data-os-only~="win"]) {
 }
 
 .site-logo img {
-	border-radius: 7px;
-	box-shadow: 0 0 0 1px light-dark(transparent, #454b5e);
+	margin-top: 2px;
 }
 
 .site-logo:hover, .site-logo:focus-visible {
@@ -261,7 +260,7 @@ html:not([data-os]) [data-os-only]:not([data-os-only~="win"]) {
 .button-secondary {
 	border-color: var(--border-strong);
 	color: var(--text);
-	background: transparent;
+	background: var(--surface-raised);
 }
 
 .button-secondary:hover, .button-secondary:focus-visible {

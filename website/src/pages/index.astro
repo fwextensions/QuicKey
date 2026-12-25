@@ -62,13 +62,7 @@ const features = [
 		</section>
 
 		<section class="features" aria-labelledby="features-title">
-			<div class="features-header">
-				<h2 id="features-title">Six ways to stay on the keyboard</h2>
-				<div class="features-os">
-					<span id="features-os-label">Shortcuts for</span>
-					<OsSwitch label="Show shortcuts for" />
-				</div>
-			</div>
+			<h2 id="features-title">Keep your hands on the keyboard</h2>
 			<ul class="feature-cards">
 				{features.map(({ combos, title, text, guide }) => (
 					<li>
@@ -78,12 +72,17 @@ const features = [
 					</li>
 				))}
 			</ul>
-			<p class="features-more">See every default shortcut on the <a href={url("/shortcuts/")}>cheat sheet</a>.</p>
+			<div class="features-footer">
+				<div class="features-os">
+					<span id="features-os-label">Shortcuts for</span>
+					<OsSwitch label="Show shortcuts for" />
+				</div>
+			</div>
 		</section>
 
 		<section class="callout">
 			<div>
-				<h2>Want it on <Keys combo={shortcuts.ctrlTab} />?</h2>
+				<h2>Want to use <Keys combo={shortcuts.ctrlTab} /> instead?</h2>
 				<p>With a little extra work, QuicKey can respond to the Holy Grail of keyboard shortcuts.</p>
 			</div>
 			<a class="button button-large button-secondary" href={url("/ctrl-tab/")}>Learn how</a>
@@ -114,9 +113,10 @@ const features = [
 	.hero h1 {
 		margin: 0;
 		font-family: var(--font-display);
-		font-size: clamp(40px, 7vw, 64px);
+		font-size: clamp(48px, 7vw, 64px);
 		line-height: 1.05;
 		letter-spacing: -0.02em;
+		max-width: 16ch;
 	}
 
 	.hero-tagline {
@@ -157,15 +157,16 @@ const features = [
 		margin-bottom: 24px;
 	}
 
-	.features-header h2 {
-		margin: 0;
+	.features h2 {
+		margin: 0 0 1em 0;
+		text-align: center;
 		font-family: var(--font-display);
-		font-size: 28px;
+		font-size: clamp(24px, 4vw, 40px);
 		letter-spacing: -0.01em;
 	}
 
 	.features-os {
-		display: flex;
+		display: inline-flex;
 		align-items: center;
 		gap: 12px;
 		color: var(--text-faint);
@@ -222,6 +223,11 @@ const features = [
 	.features-more {
 		margin: 24px 0 0;
 		color: var(--text-soft);
+	}
+
+	.features-footer {
+		margin-top: 20px;
+		text-align: right;
 	}
 
 	.callout {

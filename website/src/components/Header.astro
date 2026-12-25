@@ -13,7 +13,7 @@ const current = Astro.url.pathname;
 ---
 <header class="site-header">
 	<div class="site-header-inner">
-		<a class="site-logo" href={url("/")}><img src={url("/img/icon-128.png")} alt="" width="30" height="30">QuicKey</a>
+		<a class="site-logo" href={url("/")}><img src={url("/img/icon-128.png")} alt="" width="32" height="32">QuicKey</a>
 		<nav class="site-nav" aria-label="Site">
 			{links.map(([path, label]) => (
 				<a href={url(path)} aria-current={current === url(path) ? "page" : undefined}>{label}</a>
