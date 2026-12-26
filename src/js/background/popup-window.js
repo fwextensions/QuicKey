@@ -10,10 +10,8 @@ const {Behind, Tab, Minimize} = HidePopupBehavior;
 
 
 	// only the background context should host the ipc channel for popup
-	// window calls.  the menu page also loads this module (via popup/app.js),
-	// and if it called connect() here, its channel would displace the
-	// worker <-> popup channel in ipc.js handleConnect(), leaving the popup's
-	// show/hide calls queued forever after the menu closes.
+	// window calls.  the popup and menu pages also load this module (via
+	// popup/app.jsx), but calls only go from a page to the worker.
 const isBackgroundContext = typeof document === "undefined";
 let popupAdjustmentWidth = 0;
 let popupAdjustmentHeight = 0;

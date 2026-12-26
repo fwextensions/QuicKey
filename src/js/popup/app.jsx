@@ -198,11 +198,10 @@ export default class App extends React.Component {
 				// to the first result.
 			this.gotMRUKey = !this.openedForSearch;
 
-				// the menu mustn't create one of these.  connecting an ipc
-				// channel reaches every other page that has one of the same
-				// name, and each of those drops its channel to the worker for
-				// the new one.  so the menu opening would leave the hidden
-				// popup page's calls going to the menu, which never answers.
+				// the menu mustn't create one of these.  a worker that starts
+				// while both pages are open connects to them with a single
+				// port, so its answers go to both.  the calls are numbered in
+				// each page, so one page could take the other's answer.
 			this.controller = createControllerClient(() => this.localController);
 			this.getActiveTab(true)
 				.then((activeTab) => this.popupTabID = activeTab?.id);

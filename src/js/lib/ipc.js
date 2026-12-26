@@ -1,7 +1,13 @@
 import { PromiseWithResolvers } from "@/lib/promise-with-resolvers";
 import { AbortablePromise } from "@/lib/abortable-promise";
 
-const ChannelPrefix = "ipc://";
+	// a connect reaches every other context, so the port's name says which side
+	// opened it.  calls only ever go between a page and the worker, so a page
+	// can then turn away a port from another page.
+const WorkerChannelPrefix = "ipc://";
+const PageChannelPrefix = "ipc-page://";
+const isWorker = typeof document === "undefined";
+const ChannelPrefix = isWorker ? WorkerChannelPrefix : PageChannelPrefix;
 
 class Channel {
 	#port;
@@ -203,21 +209,37 @@ export function connect(
 	function handleConnect(
 		newPort)
 	{
-		const [prefix, newPortName] = newPort.name.split(ChannelPrefix);
+		const isFromPage = newPort.name.startsWith(PageChannelPrefix);
+
+		if (!isWorker && isFromPage) {
+				// another page is connecting to the worker, and this one has
+				// nothing to do with it.  taking the port would replace our own
+				// channel to the worker, which is how the toolbar menu opening
+				// used to cut off the hidden popup page.  close our end, or else
+				// the other page wouldn't hear about the worker's end closing.
+			newPort.disconnect();
+
+			return;
+		}
+
+		const [prefix, newPortName] = newPort.name.split(
+			isFromPage ? PageChannelPrefix : WorkerChannelPrefix);
 		const nameMatches = channelName instanceof RegExp
 			? channelName.test(newPortName)
 			: newPortName && (!channelName || newPortName.startsWith(channelName) || channelName.startsWith(newPortName));
 
 //nameMatches && console.error("---------- got onConnect", channelName, ":", nameMatches, `newPortName="${newPortName}"`, `newPort.name="${newPort.name}"`, location.pathname + location.search.slice(0, 10), channels.some((channel) => channel.name.startsWith(newPort.name)));
 
-			// prefix will be empty if it matches ChannelPrefix
+			// prefix will be empty if the name starts with one of ours
 		if (!prefix && nameMatches) {
-				// if there's an existing channel with the same name as the new
-				// one, disconnect it
-			const existingChannel = channels.find((channel) => channel.name.startsWith(newPort.name));
+			if (!isWorker) {
+					// a page has one channel to the worker, so this port, from a
+					// worker that just started, replaces any existing one.  the
+					// worker keeps a channel for each page that connects, and
+					// drops it when the page goes away.
+				channels[0]?.disconnect();
+			}
 
-//existingChannel && console.error("---------- about to disconnect", existingChannel.name);
-			existingChannel?.disconnect();
 			createChannel(newPort);
 		}
 	}

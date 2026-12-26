@@ -18,8 +18,8 @@ export const ControllerApiNames = [
 	// control, the calls go straight to getController()'s api.  otherwise
 	// they go over ipc to the worker, which holds control whenever this
 	// context doesn't.  each method returns a promise.  only one page at a
-	// time can have a client, since a second page connecting the channel
-	// takes over the first one's.
+	// time can have a client, since a restarted worker's answers go to every
+	// page on the channel, and a second page could take one meant for the first.
 export function createControllerClient(
 	getController)
 {
