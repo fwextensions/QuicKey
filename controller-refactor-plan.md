@@ -5,7 +5,7 @@ command and tab handlers in `src/js/shared/`, the settings they depend on, and
 the calls between the worker, the popup and the options page. It was first
 written against `dev` at c099c0a in October 2026. It was rewritten for
 `dev` at 330ab80 (v2.5.2), then reviewed again on 2026-12-26 with `dev` at
-a3b76a5 (v2.5.5) merged in.
+a3b76a5 (v2.5.5). It's now rebased on `dev` at 1578517, on the `v3` branch.
 
 Steps 1 to 7 are refactors. Behavior shouldn't change, and each step leaves
 `npm run test:all` green and can ship on its own. Steps 4a and 4b are bug fixes
@@ -16,17 +16,17 @@ that belong between them.
 
 | Step | What | State |
 |---|---|---|
-| 1 | Settings through `storage.onChanged` | done on `claude/controller-refactor`, tested but not yet run in Chrome |
-| 2 | One controller object and `popupLink` | done, not yet run in Chrome |
-| 3 | Controller calls the popup through `popupApi` | done, not yet run in Chrome |
-| 4 | Popup calls the controller over `ipc` | done, not yet run in Chrome |
-| 4a | Stop the menu cutting off the popup's `ipc` channels | done, tested in simulated contexts, not yet run in Chrome |
+| 1 | Settings through `storage.onChanged` | done, checked in Chrome |
+| 2 | One controller object and `popupLink` | done, checked in Chrome |
+| 3 | Controller calls the popup through `popupApi` | done, checked in Chrome |
+| 4 | Popup calls the controller over `ipc` | done, checked in Chrome |
+| 4a | Stop the menu cutting off the popup's `ipc` channels | done, checked in Chrome |
 | 4b | Merge `fix/menu-double-press` | waiting on a Mac test |
-| 5 | The popup fills in its own state when it takes control | not started |
+| 5 | The popup fills in its own state when it takes control | done, checked in Chrome |
 | 6 | Split `commandHandlers.js` | not started |
 | 7 | Cleanup | not started |
 
-Next is trying steps 1 to 4a in Chrome. See "Checks in Chrome" below.
+Next is step 6, once 4b is merged. Repeat "Checks in Chrome" below after each step.
 
 An earlier attempt at steps 1 to 4 is on `claude/optimistic-davinci-yit9ru`,
 based on c099c0a. `dev` never took it, and has since moved 58 commits. Merging
@@ -336,11 +336,17 @@ This doesn't need shared storage, because of who takes over in each case:
   defaults are right.
 
 The IDs found at load go stale if the popup is later moved between windows, as
-happens when it's hidden in a tab, so the snapshot has to look them up again or
-be told. The worker also uses its copy without holding control: `background.js`
-reads `popupWindow.isVisible` before reloading for an update, and closes the
-popup when its port disconnects. Check both before removing
-`refreshPopupID()`, `retryAfterResync()` or `loadHideBehavior()`.
+happens when it's hidden in a tab, so `takeOver()` in `popup-window.js` looks them
+up again. The visibility and size are set right away, and the functions that use
+the window ID wait for the lookup.
+
+A hidden popup doesn't know the active tab, so the controller queries for it.
+Nothing waits on that.
+
+Three things stay. `refreshPopupID()` and `retryAfterResync()` still recover when
+the window changes without either context knowing, like when the user drags the
+popup's tab. `loadHideBehavior()` separates reading the setting from changing it,
+which the snapshot doesn't affect.
 
 The earlier proposal was to keep this state in `chrome.storage.session`. It
 would work, but adds a read to taking control that early commands would have to
@@ -509,8 +515,13 @@ it changes.
 
 ### Step 5: the popup fills in its own state
 
-See the design section. Start with the popup's window ID, tab ID and visibility,
-since that's where the resync code is.
+See the design section. `App` passes `getHandoff()` to `startController()`, which
+calls it when the page gets control, before any waiting events are handled.
+
+Unlike the other steps, this changes behavior. Before it, a popup page that took
+control while it was showing thought it was hidden. The previous tab shortcut
+switched tabs behind it instead of moving the selection, and if the user was
+navigating recents, the tabs they passed through were recorded as visits.
 
 ### Step 6: split `commandHandlers.js`
 
@@ -556,8 +567,12 @@ cache `runtime.onMessage`. Removing it touches the event lists in three
   context that imports it, the popup included. Moving them into `start()`
   would make them follow control.
 - **`startingUp` in the popup.** `onStartup` runs in the worker and sets the
-  worker's copy. A popup that holds control never sees it. Step 5 could carry
-  it across.
+  worker's copy. A popup that holds control never sees it. That's fine, since
+  the page connecting its port clears the flag in the worker too.
+- **Updates while the popup has control.** `background.js` waits to reload for an
+  update until `popupWindow.isVisible` is false. A worker that started after the
+  popup took control always sees false, so it can reload while the popup is
+  showing. Step 5 doesn't change this.
 - **Timing.** The open and toggle queues depend on what is awaited. The
   regression suite has to stay green after every step, along with manual
   checks of repeated alt-Q, held alt-S, double-press alt-E, navigating with
@@ -579,3 +594,7 @@ leaving the worker idle for about a minute, so the popup page has control.
   the popup. The badge count should be right.
 - Switch the system between light and dark after opening the menu. The icon
   should follow.
+- With the popup showing and the worker stopped (from `chrome://serviceworker-internals`),
+  press the previous tab shortcut. It should move the selection. Then press Esc, and
+  open the popup again. It should be the same size, and the active tab shouldn't be
+  in the list. Try this with each hide behavior.

@@ -128,6 +128,10 @@ export default class App extends React.Component {
 	navigatingRecents = false;
 		// the tab whose monitor the popup stays on while navigating recents
 	recentsScreenTab = null;
+		// the tab the popup was last opened over, and the last size it asked
+		// for, which this page's controller needs if it takes control
+	activeTab = null;
+	requestedSize = null;
 	gotModifierUp = false;
 	gotMRUKey = false;
 		// where the selection should land on the setQuery() that a keystroke is
@@ -308,6 +312,14 @@ export default class App extends React.Component {
 						return Promise.resolve(true);
 					},
 				},
+				getHandoff: () => ({
+					visible: this.visible,
+					size: this.requestedSize,
+						// once the popup's hidden, this tab may not be the
+						// active one anymore
+					activeTab: this.visible ? this.activeTab : null,
+					navigatingRecents: this.navigatingRecents,
+				}),
 			});
 		}
 
@@ -435,7 +447,7 @@ export default class App extends React.Component {
 					"body:", `${bodyWidth}x${bodyHeight}`,
 					"windowPadding:", `${paddingWidth}x${paddingHeight}`,
 					settled ? "" : "(measurement unsettled, reused)");
-				popupWindow.resize(this.popupW, this.popupH);
+				this.resizePopupWindow();
 			} else {
 				log("popup fit: giving up until the next render",
 					"inner:", `${innerWidth}x${innerHeight}`,
@@ -1028,7 +1040,14 @@ export default class App extends React.Component {
 		} else {
 				// since we're in a popup, get the active tab from the
 				// background, which recorded it before opening this window
-			return this.controller.getActiveTab();
+			return this.controller.getActiveTab()
+				.then((activeTab) => {
+						// don't lose the tab if the worker dies during the call
+						// and there's no answer
+					this.activeTab = activeTab ?? this.activeTab;
+
+					return activeTab;
+				});
 		}
 	}
 
@@ -1113,6 +1132,7 @@ export default class App extends React.Component {
 			// set visible before calling loadTabs(), since that will call
 			// getActiveTab(), which checks visible
 		this.visible = true;
+		this.activeTab = activeTab ?? null;
 		this.ignoreNextBlur = false;
 
 			// set our flag to the latest value so that the correct item is
@@ -1258,6 +1278,17 @@ export default class App extends React.Component {
 		}
 
 		return popupWindow.show(tabOrWindow, "center-center");
+	}
+
+
+	resizePopupWindow()
+	{
+			// popupW and popupH start out as the window's size when the page
+			// loaded, which may be a whole browser window if the popup hides in
+			// a tab.  so remember only sizes that were asked for.
+		this.requestedSize = { width: this.popupW, height: this.popupH };
+
+		return popupWindow.resize(this.popupW, this.popupH);
 	}
 
 
@@ -1607,7 +1638,7 @@ export default class App extends React.Component {
 				// measured under the old dpr, not the current one
 			this.lastLoggedSize = "";
 			this.logSize("dpi-change", "was dpr:", dpr);
-			popupWindow.resize(this.popupW, this.popupH);
+			this.resizePopupWindow();
 			this.watchResolution();
 		}, { once: true });
 	}
@@ -1668,7 +1699,7 @@ export default class App extends React.Component {
 				// to the target -- if the target is wrong, this is the loop
 				// that keeps it wrong
 			this.logSize("resize-snapback");
-			popupWindow.resize(this.popupW, this.popupH);
+			this.resizePopupWindow();
 
 			return;
 		}

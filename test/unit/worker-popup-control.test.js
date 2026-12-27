@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { resetContexts, createContext } from "../support/context";
 import { createPopupLinkFake } from "../support/popup-link";
 import popupWindow from "@/background/popup-window";
@@ -26,6 +26,7 @@ vi.mock("@/background/popup-window", () => ({
 		show: vi.fn(() => Promise.resolve({})),
 		on: vi.fn(),
 		loadHideBehavior: vi.fn(function(value) { this.hideBehavior = value; }),
+		takeOver: vi.fn(function({ visible }) { this.isVisible = visible; }),
 	},
 }));
 
@@ -87,15 +88,15 @@ async function flush(
 	// the way background.js and the popup page do, and hand back the modules
 	// the tests poke at
 function loadContext(
-	pathname)
+	pathname,
+	{ getHandoff, popupLink = createPopupLinkFake() } = {})
 {
 	return createContext(pathname, async () => {
 		const { startController } = await import("@/shared/controller");
 		const { createControllerClient } = await import("@/shared/controller-api");
 		const control = (await import("@/shared/control")).default;
 		const recentTabs = (await import("@/background/recent-tabs")).default;
-		const popupLink = createPopupLinkFake();
-		const controller = startController({ popupLink });
+		const controller = startController({ popupLink, getHandoff });
 
 		return {
 			control,
@@ -267,6 +268,97 @@ describe("worker and popup", () => {
 		await flush();
 
 		expect(popupWindow.create).toHaveBeenCalledTimes(1);
+	});
+});
+
+
+describe("the popup's state when it takes control", () => {
+	const activeTab = { id: 1, url: "https://a.example.com/", windowId: 1 };
+
+		// start a worker and a popup page that says it's in the given state, and
+		// then kill the worker
+	async function popupTakesControl(
+		handoff)
+	{
+		const worker = await loadContext("/background.html");
+
+		await flush();
+
+		const getHandoff = vi.fn(() => ({
+			visible: true,
+			size: { width: 500, height: 300 },
+			activeTab,
+			navigatingRecents: false,
+			...handoff,
+		}));
+		const popup = await loadContext("/popup.html", {
+			getHandoff,
+			popupLink: createPopupLinkFake({ popupConnected: true }),
+		});
+
+		await flush();
+		expect(getHandoff).not.toHaveBeenCalled();
+		worker.destroy();
+
+		return { popup, getHandoff };
+	}
+
+	afterEach(() => { popupWindow.isVisible = false; });
+
+	it("comes from the page, once, when it gets control", async () => {
+		const { popup, getHandoff } = await popupTakesControl();
+
+		await flush();
+
+		expect(getHandoff).toHaveBeenCalledOnce();
+		expect(popupWindow.takeOver).toHaveBeenCalledExactlyOnceWith({
+			visible: true,
+			size: { width: 500, height: 300 },
+		});
+		await expect(popup.modules.client.getActiveTab()).resolves.toBe(activeTab);
+	});
+
+	it("lets alt-A move the selection in a popup that's showing", async () => {
+		const { popup } = await popupTakesControl();
+
+		await flush();
+		chrome.commands.onCommand.dispatch(PreviousTabCommand);
+		await flush();
+
+			// it used to look hidden, so this switched tabs behind the popup
+		expect(popup.modules.popupLink.messages).toEqual([["modifySelected", { direction: 1 }]]);
+		expect(toolbarIcon.invertFor).not.toHaveBeenCalled();
+	});
+
+	it("still ignores tab activations if the user was navigating recents", async () => {
+		const { popup } = await popupTakesControl({ navigatingRecents: true });
+
+		await flush();
+		expect(popup.modules.state.navigatingRecents).toBe(true);
+
+		const getSpy = vi.spyOn(chrome.tabs, "get");
+
+		chrome.tabs.onActivated.dispatch({ tabId: 1, windowId: 1 });
+		await new Promise((resolve) => setTimeout(resolve, 800));
+
+		expect(getSpy).not.toHaveBeenCalled();
+	});
+
+	it("looks up the active tab if the page doesn't know it", async () => {
+		const { popup } = await popupTakesControl({ visible: false, activeTab: null });
+
+		await flush();
+		expect(popup.modules.state.activeTab).toMatchObject({ id: 1 });
+	});
+
+	it("doesn't use the popup's own tab as the active one", async () => {
+		vi.spyOn(chrome.tabs, "query").mockResolvedValue(
+			[{ id: 9, url: chrome.runtime.getURL("popup.html") }]);
+
+		const { popup } = await popupTakesControl({ activeTab: null });
+
+		await flush();
+		expect(popup.modules.state.activeTab).toBeNull();
 	});
 });
 

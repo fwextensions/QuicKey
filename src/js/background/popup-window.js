@@ -18,11 +18,14 @@ let popupAdjustmentHeight = 0;
 let currentWidth = PopupInnerWidth;
 let currentHeight = PopupInnerHeight;
 let isVisible = false;
-let isHiddenInTab = false;
 let hideBehavior = Behind;
-let { windowID, tabID } = await getExistingPopupID();
+let { windowID, tabID, isHiddenInTab } = await getExistingPopupID();
 let lastActiveTab;
 let sizeSeeded = null;
+	// the size the popup page had last asked for when it took control
+let handoffSize = null;
+	// resolves once the window ID has been looked up again after taking control
+let handoffDone = Promise.resolve();
 
 
 	// the popup's frame -- the difference between the window's outer size and
@@ -80,6 +83,10 @@ function seedSize()
 		currentWidth = PopupInnerWidth + popupAdjustmentWidth;
 		currentHeight = PopupInnerHeight + popupAdjustmentHeight;
 
+			// the popup page took control while this was being read, and its
+			// size is newer than the stored one
+		handoffSize && setCurrentSize(handoffSize);
+
 			// TEMPORARY INSTRUMENTATION -- the adjustments outlive the worker, so
 			// log what we start from.  a bad one persists across restarts and would
 			// otherwise look like the popup being wrong for no reason.
@@ -96,6 +103,64 @@ function seedSize()
 		});
 
 	return sizeSeeded;
+}
+
+
+function setCurrentSize({
+	width,
+	height})
+{
+		// round these, since the popup page derives them from outerWidth and
+		// outerHeight, which aren't integers on fractional display scaling, and
+		// chrome.windows rejects a fraction
+	currentWidth = Math.round(width);
+	currentHeight = Math.round(height);
+}
+
+
+	// wait for everything that has to be known before touching the window: its
+	// size, and its IDs, if this context just took control
+function whenReady()
+{
+	return Promise.all([seedSize(), handoffDone]);
+}
+
+
+	// called in the popup page when it takes control from a worker that died.
+	// until then, the worker's copy of this module's state was the one in use,
+	// and this page's copy has whatever was true when it loaded: not visible,
+	// the default size, and a window the popup may have since moved out of.  so
+	// start from what the page knows about itself.  the visibility is set
+	// synchronously, since a command can check it right away.  the window has
+	// to be looked up, so the functions that use its ID wait for that.
+	//
+	// the worker doesn't need this.  it only takes over from the popup page
+	// when that page is gone, and background.js calls close() when its port
+	// disconnects, which resets everything.
+function takeOver({
+	visible,
+	size})
+{
+	isVisible = visible;
+
+	if (size) {
+		handoffSize = size;
+		setCurrentSize(size);
+	}
+
+	handoffDone = getExistingPopupID()
+		.then((popup) => {
+			({ windowID, tabID, isHiddenInTab } = popup);
+			log("popup window: took over with", "windowID:", windowID,
+				"tabID:", tabID, "isVisible:", isVisible,
+				"isHiddenInTab:", isHiddenInTab,
+				"size:", `${currentWidth}x${currentHeight}`);
+		})
+			// keep the IDs from when the page loaded.  if they're wrong,
+			// retryAfterResync() will look them up again.
+		.catch((error) => { log("popup window: lookup failed:", error.message); });
+
+	return handoffDone;
 }
 
 
@@ -135,6 +200,7 @@ async function getExistingPopupID()
 	const [popup] = contexts.filter(({ documentUrl }) => documentUrl.includes("popup.html"));
 	let tabID = 0;
 	let windowID = 0;
+	let isHiddenInTab = false;
 
 	if (popup) {
 			// to check the type of the window containing the popup tab, we have
@@ -155,7 +221,7 @@ async function getExistingPopupID()
 		}
 	}
 
-	return { tabID, windowID };
+	return { tabID, windowID, isHiddenInTab };
 }
 
 
@@ -278,7 +344,7 @@ async function create(
 	props = {},
 	alignment)
 {
-	await seedSize();
+	await whenReady();
 
 		// close any existing window, in case one was still open
 	await close("create");
@@ -351,10 +417,9 @@ async function create(
 
 	// re-derive windowID/tabID/isHiddenInTab from what the browser currently
 	// reports.  this module is loaded by both the worker and the popup page,
-	// and each context gets its own copy of that state, so whichever context
-	// didn't create the current popup window holds a stale windowID until its
-	// page reloads.  getExistingPopupID() only ever sets isHiddenInTab, so
-	// clear it first to avoid latching it on from a previous call.
+	// and each context gets its own copy of that state.  takeOver() brings the
+	// popup page's copy up to date when it takes control, but the window can
+	// still change without us, like when the user drags the popup's tab.
 async function refreshPopupID()
 {
 		// we only get here because showing failed, so the popup certainly isn't
@@ -363,8 +428,7 @@ async function refreshPopupID()
 		// .update() branch even after we've learned the tab is stashed in a
 		// normal window and has no popup window ID to update.
 	isVisible = false;
-	isHiddenInTab = false;
-	({ windowID, tabID } = await getExistingPopupID());
+	({ windowID, tabID, isHiddenInTab } = await getExistingPopupID());
 }
 
 
@@ -455,7 +519,7 @@ async function show(
 	activeTab,
 	alignment)
 {
-	await seedSize();
+	await whenReady();
 
 	const targetWindow = await getWindow(activeTab);
 	const bounds = calcBounds(
@@ -518,7 +582,7 @@ async function hide(
 {
 	isVisible = false;
 
-	await seedSize();
+	await whenReady();
 
 	if (hideBehavior == Tab
 		|| (hideBehavior == Behind && (!targetTabOrWindow || targetTabOrWindow.id === tabID))) {
@@ -602,8 +666,9 @@ async function hide(
 
 async function blur()
 {
-!windowID && console.error("----- blur called without a window ID");
 	isVisible = false;
+	await handoffDone;
+!windowID && console.error("----- blur called without a window ID");
 
 	try {
 		await retryAfterResync("blur",
@@ -628,15 +693,11 @@ async function resize(
 	}
 
 		// seed first, so the stored size can't land after this and replace it
-	await seedSize();
+	await whenReady();
 
 		// resize() is the one path to chrome.windows that doesn't go through
-		// calcBounds(), and it's where the fractional values originate -- the
-		// popup page derives these from outerWidth/outerHeight, which aren't
-		// integers on fractional display scaling.  round here so the stored
-		// size stays integral for every later calcBounds() call too.
-	currentWidth = Math.round(width);
-	currentHeight = Math.round(height);
+		// calcBounds(), so it depends on this rounding the size
+	setCurrentSize({ width, height });
 
 		// TEMPORARY INSTRUMENTATION -- every size the popup page asks for lands
 		// here, so this is the single choke point for seeing a bad target
@@ -669,6 +730,9 @@ async function resize(
 async function close(
 	reason = "unknown")
 {
+		// don't let a lookup that's still running put the IDs back
+	await handoffDone;
+
 		// look for any open popup tabs.  there should only ever be one, but
 		// at least one time, two got opened, so get them all to be safe.
 	const openTabs = await chrome.tabs.query({ url: `${PopupURL}*` });
@@ -740,6 +804,7 @@ if (isBackgroundContext) {
 
 export default {
 	seedSize,
+	takeOver,
 	create,
 	show,
 	hide,

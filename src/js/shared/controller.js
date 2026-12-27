@@ -3,6 +3,8 @@ import state from "@/shared/state";
 import { addTab } from "@/shared/addTab";
 import initTabEvents from "@/shared/tabEventHandlers";
 import initCommands, { toggleRecentTabs } from "@/shared/commandHandlers";
+import popupWindow from "@/background/popup-window";
+import { isPopupWindow } from "@/background/popup-utils";
 
 	// the methods the popup calls on whichever context holds control, through
 	// createControllerClient().  add any new ones to ControllerApiNames in
@@ -23,6 +25,35 @@ const api = {
 };
 
 
+	// start from what the popup page knows about itself, instead of the
+	// defaults in state.js and popup-window.js.  the worker that died had kept
+	// its own copy of all this, and it's gone.  this runs before any events that
+	// were waiting for control are handled.
+function applyHandoff({
+	visible,
+	size,
+	activeTab,
+	navigatingRecents})
+{
+	state.navigatingRecents = navigatingRecents;
+	state.activeTab = activeTab;
+	popupWindow.takeOver({ visible, size });
+
+	if (!activeTab) {
+			// a hidden popup doesn't know which tab is active, since the user
+			// has probably moved on from the one it was opened over.  nothing
+			// waits for this, and a tab that's recorded meanwhile is newer.
+		chrome.tabs.query({ active: true, lastFocusedWindow: true })
+			.then(([tab]) => {
+				if (tab && !isPopupWindow(tab)) {
+					state.activeTab ??= tab;
+				}
+			})
+			.catch(() => {});
+	}
+}
+
+
 	// the controller handles the browser's tab events and the keyboard
 	// commands.  the worker and the hidden popup page each start one, but only
 	// the context holding the control lock acts on events; the other's
@@ -35,10 +66,19 @@ const api = {
 	//   notify(name, payload) - send a message to the menu, if it's open, or
 	//     else the popup.  returns a promise for whether it was delivered.
 	//
+	// getHandoff is only passed by the popup page.  it's called when the page
+	// takes control, and returns what the page knows that the worker had been
+	// keeping track of:
+	//   visible - whether the popup is showing
+	//   size - the last { width, height } it asked for, or null
+	//   activeTab - the tab it was opened over, or null if it's hidden
+	//   navigatingRecents - whether the user is in the middle of that
+	//
 	// returns the controller: its state, the api the popup calls, and
 	// toggleRecentTabs().
 export function startController({
-	popupLink })
+	popupLink,
+	getHandoff })
 {
 		// each init function adds its module's listeners, which are gated on
 		// control, and can return a function to call once this context holds it
@@ -46,6 +86,7 @@ export function startController({
 		.map((init) => init({ popupLink }));
 
 	control.claimWhenAvailable(() => {
+		getHandoff && applyHandoff(getHandoff());
 		startFuncs.forEach((start) => typeof start === "function" && start());
 	});
 

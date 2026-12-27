@@ -154,3 +154,82 @@ describe("popup-window hide()", () => {
 		expect(chrome.tabs._dump().tabs.some(({ url }) => url === popupURL())).toBe(true);
 	});
 });
+
+
+	// what the popup page does when the worker dies and it takes control.  its
+	// copy of the module's state is from when the page loaded.
+describe("popup-window takeOver()", () => {
+	async function moveToNewWindow()
+	{
+		const window = await chrome.windows.create({ tabId: 2, type: "popup" });
+
+		setPopupContext();
+
+		return window;
+	}
+
+	it("sets the visibility right away, and then finds the current window", async () => {
+		const popupWindow = await loadPopupWindow();
+		const newWindow = await moveToNewWindow();
+
+		expect(popupWindow.id).not.toBe(newWindow.id);
+
+		const done = popupWindow.takeOver({ visible: true, size: null });
+
+		expect(popupWindow.isVisible).toBe(true);
+		await done;
+		expect(popupWindow.id).toBe(newWindow.id);
+		expect(popupWindow.tabID).toBe(2);
+	});
+
+	it("makes a call wait for the current window, so nothing has to be retried", async () => {
+		const popupWindow = await loadPopupWindow();
+		const newWindow = await moveToNewWindow();
+		const update = vi.spyOn(chrome.windows, "update");
+
+		popupWindow.takeOver({ visible: true, size: null });
+		await popupWindow.blur();
+
+		expect(update.mock.calls).toEqual([[newWindow.id, { focused: false }]]);
+		expect(popupWindow.isVisible).toBe(false);
+	});
+
+	it("shows a popup that's been stashed in a tab since the page loaded", async () => {
+		const popupWindow = await loadPopupWindow();
+
+		await chrome.tabs.move(2, { windowId: 1, index: -1 });
+		setPopupContext();
+
+		const update = vi.spyOn(chrome.windows, "update");
+
+		popupWindow.takeOver({ visible: false, size: null });
+
+		const window = await popupWindow.show();
+
+		expect(window.type).toBe("popup");
+		expect(update).not.toHaveBeenCalled();
+	});
+
+	it("keeps the size the page asked for, even over a stored one read later", async () => {
+		const popupWindow = await loadPopupWindow();
+		const update = vi.spyOn(chrome.windows, "update");
+
+			// nothing has read the stored size yet, so show() does
+		popupWindow.takeOver({ visible: false, size: { width: 500.4, height: 299.6 } });
+		await popupWindow.show();
+
+		expect(update).toHaveBeenLastCalledWith(2,
+			expect.objectContaining({ width: 500, height: 300 }));
+	});
+
+	it("doesn't bring the IDs back if the popup is closed during the lookup", async () => {
+		const popupWindow = await loadPopupWindow();
+
+		popupWindow.takeOver({ visible: true, size: null });
+		await popupWindow.close("test");
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		expect(popupWindow.id).toBe(0);
+		expect(popupWindow.tabID).toBe(0);
+	});
+});
