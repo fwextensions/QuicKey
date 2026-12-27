@@ -5,7 +5,7 @@ command and tab handlers in `src/js/shared/`, the settings they depend on, and
 the calls between the worker, the popup and the options page. It was first
 written against `dev` at c099c0a in October 2026. It was rewritten for
 `dev` at 330ab80 (v2.5.2), then reviewed again on 2026-12-26 with `dev` at
-a3b76a5 (v2.5.5). It's now rebased on `dev` at 1578517, on the `v3` branch.
+a3b76a5 (v2.5.5). It's on the `v3` branch, which is kept rebased on `dev`.
 
 Steps 1 to 7 are refactors. Behavior shouldn't change, and each step leaves
 `npm run test:all` green and can ship on its own. Steps 4a and 4b are bug fixes
@@ -21,12 +21,12 @@ that belong between them.
 | 3 | Controller calls the popup through `popupApi` | done, checked in Chrome |
 | 4 | Popup calls the controller over `ipc` | done, checked in Chrome |
 | 4a | Stop the menu cutting off the popup's `ipc` channels | done, checked in Chrome |
-| 4b | Merge `fix/menu-double-press` | waiting on a Mac test |
+| 4b | Take the `fix/menu-double-press` fix | done, now on `dev` too. The fix was checked on a Mac |
 | 5 | The popup fills in its own state when it takes control | done, checked in Chrome |
 | 6 | Split `commandHandlers.js` | not started |
 | 7 | Cleanup | not started |
 
-Next is step 6, once 4b is merged. Repeat "Checks in Chrome" below after each step.
+Next is step 6. Repeat "Checks in Chrome" below after each step.
 
 An earlier attempt at steps 1 to 4 is on `claude/optimistic-davinci-yit9ru`,
 based on c099c0a. `dev` never took it, and has since moved 58 commits. Merging
@@ -273,7 +273,7 @@ object. The client turns that into no answer.
 
 | Transport | Calls it carries | Between |
 |---|---|---|
-| Port from `init.js` | lifecycle: connect, disconnect, `closedByEsc` and `pickedItem`, used to detect the menu's double-press, check a menu pick, and notice the popup page closing | popup or menu → worker |
+| Port from `init.js` | lifecycle: connect, disconnect, `closedByEsc`, `pickedItem` and `menuKey`, used to detect the menu's double-press, check a menu pick, and notice the popup page closing | popup or menu → worker |
 | | `popupApi`, sent by `popupLink.notify()` | worker → popup or menu |
 | `ipc` channels | `controller`: `getActiveTab`, `flushAddTab`, `stopNavigatingRecents` | popup → worker |
 | | `popup-window`: `show`, `hide`, `blur`, `resize` | popup → worker |
@@ -507,11 +507,16 @@ the menu opening and closing, and the worker restarting with both pages open.
 
 ### Step 4b: the menu's double-press
 
-Merge `fix/menu-double-press` (df21ac1), which was held out of 2.5.2 to wait for
-a Mac test. Until then, a double-press toggle runs in the worker even when the
-popup has control, and waits a full second for an activation it never sees. It
-conflicts only in `background.js` now. Do it before step 6, which moves the code
-it changes.
+The fix from `fix/menu-double-press` (df21ac1) was held out of 2.5.2 to wait for
+a Mac test. It's now on `dev` (44fe04d, 0a6d34b), so that a 2.x release gets it, and
+reaches `v3` from there. Before it, a double-press toggle ran in the worker even
+when the popup had control, and waited a full second for an activation it never
+saw. The worker still does the toggle, but now adds the active tab itself and
+doesn't wait.
+
+The menu's page also reports the keys it sees, as `menuKey` messages on its port,
+so a double-press is timed from the key press. `double-press.js` decides, and calls
+`controller.toggleRecentTabs()`.
 
 ### Step 5: the popup fills in its own state
 
@@ -598,3 +603,5 @@ leaving the worker idle for about a minute, so the popup page has control.
   press the previous tab shortcut. It should move the selection. Then press Esc, and
   open the popup again. It should be the same size, and the active tab shouldn't be
   in the list. Try this with each hide behavior.
+- Double-press the menu's shortcut a few times in a row. Each one should switch to
+  the previous tab right away.
