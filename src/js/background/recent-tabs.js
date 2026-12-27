@@ -631,13 +631,21 @@ const t = performance.now();
 
 				if (tabIDs.length > 1) {
 					const uniqueClosedTabs = [];
+						// Chrome returns the sessions newest first, but one can
+						// come without a closing time.  the popup leaves out any
+						// tab that has no lastVisit, so give those the time of
+						// the session closed after them, which keeps their place
+						// in the list, or the current time if there isn't one.
+					let lastVisit = Date.now();
 
 						// convert the sessions to tab objects, including
 						// all the tabs in closed windows, and dedupe them
 						// by URL, keeping the most recent version of each
 					closedTabs.forEach(session => {
-							// session lastModified times are in Unix epoch
-						const lastVisit = session.lastModified * 1000;
+						if (session.lastModified > 0) {
+								// session lastModified times are in Unix epoch
+							lastVisit = session.lastModified * 1000;
+						}
 
 						[].concat(session.tab || session.window.tabs).forEach(tab => {
 							if (!(tab.url in tabsByURL) && !tab.url?.includes(PopupURL)) {
