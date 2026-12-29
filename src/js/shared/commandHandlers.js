@@ -2,13 +2,14 @@ import { addTab } from "@/shared/addTab";
 import { createCommandQueue } from "@/shared/commandQueue";
 import state from "@/shared/state";
 import control from "@/shared/control";
+import menuState from "@/shared/menuState";
 import { addListener, removeListener } from "@/shared/controlledEvent";
 import popupWindow from "@/background/popup-window";
 import toolbarIcon from "@/background/toolbar-icon";
 import recentTabs from "@/background/recent-tabs";
 import settings from "@/background/settings";
 import trackers from "@/background/page-trackers";
-import { isPopupWindow, isMenuOpen, whenMenuClosed } from "@/background/popup-utils";
+import { isPopupWindow } from "@/background/popup-utils";
 import * as k from "@/background/constants";
 import log from "@/background/persistent-log";
 
@@ -40,15 +41,6 @@ let settingsLoaded = Promise.resolve();
 let missedSettingChange = false;
 	// how this context reaches the popup or the toolbar menu
 let popupLink;
-
-
-	// whether the toolbar menu is open, tracked through its port connecting
-	// and disconnecting.  chrome broadcasts runtime.onConnect to every
-	// extension context, so this is correct in whichever context handles
-	// commands.  null means this context hasn't seen a menu port event yet
-	// (it may have started while the menu was already open), so the tracked
-	// state can't be trusted and we ask the browser instead.
-let menuOpen = null;
 
 const isBackgroundContext = typeof document === "undefined";
 
@@ -97,79 +89,17 @@ function disableCommands(
 	}
 }
 
-let watchingMenuClose = false;
-
-	// if this context started listening while the menu was already open
-	// (like the worker being woken by the menu's port connect), disable
-	// commands and re-enable them when the menu's lock is released.  we
-	// can't rely on the menu's port disconnect here, since its port was
-	// connected to the previous worker, so this context will never see it.
-	// if the check fails, leave commands enabled, since handleCommand()
-	// has its own menu check.
-function checkMenuNotAlreadyOpen()
-{
-	isMenuOpen()
-		.then((open) => {
-			if (open && menuOpen !== false) {
-				disableCommands("menu already open");
-				watchForMenuClose();
-			}
-		})
-		.catch(() => {});
-}
-
-function watchForMenuClose()
-{
-	if (watchingMenuClose) {
-		return;
-	}
-
-	watchingMenuClose = true;
-	whenMenuClosed()
-		.then(() => {
-			menuOpen = false;
-			enableCommands("menu lock released");
-		})
-		.catch(() => {})
-		.finally(() => watchingMenuClose = false);
-}
-
-chrome.runtime.onConnect.addListener((port) => {
-	if (port.name === "menu") {
-		menuOpen = true;
-		disableCommands("menu connected");
-		port.onDisconnect.addListener(() => {
-			menuOpen = false;
-			enableCommands("menu disconnected");
-
-				// the menu closes when the user picks a tab, so add that tab to
-				// recents now, or quickly switching away would drop it.  only
-				// the context with control can have an add pending.
-			addTab.flush();
-		});
-	}
+	// if this context started while the menu was already open and the check for
+	// that fails, commands stay enabled, since handleCommand() has its own
+	// menu check
+menuState.watch({
+	onOpen: disableCommands,
+	onClose: enableCommands,
+		// the menu closes when the user picks a tab, so add that tab to
+		// recents now, or quickly switching away would drop it.  only the
+		// context with control can have an add pending.
+	onDisconnect: () => { addTab.flush(); },
 });
-
-	// while the menu is open on the toolbar icon, it handles keyboard events
-	// itself, so all commands should be ignored until it closes.  otherwise,
-	// a shortcut like alt-W that's both a menu navigation key and a global
-	// command would also trigger the command in whichever context has
-	// control, opening the popup window on top of the menu.
-async function shouldIgnoreCommands()
-{
-	if (menuOpen === false) {
-			// we saw the menu's port disconnect, so we know it's closed without
-			// asking the browser.  never falling through to getContexts() here
-			// means a stale POPUP context lingering after the menu closes can't
-			// silently eat every subsequent command.
-		return false;
-	}
-
-		// the tracked state is unknown or the menu looks open, so confirm
-		// against live browser state.  if the call fails, fall back to the
-		// tracked state rather than letting the rejection drop the command.
-	return isMenuOpen().catch(() => menuOpen === true);
-}
 
 	// how long a toggle waits for the activation of the tab it switched to.
 	// the activation normally lands within ~250 ms.  if the tab was already
@@ -183,9 +113,14 @@ async function handleCommand(
 {
 	const receivedTime = Date.now();
 
-	log("command received:", command, "menuOpen:", menuOpen);
+	log("command received:", command, "menuOpen:", menuState.trackedOpen);
 
-	if (await shouldIgnoreCommands()) {
+		// while the menu is open on the toolbar icon, it handles keyboard events
+		// itself, so all commands should be ignored until it closes.  otherwise,
+		// a shortcut like alt-W that's both a menu navigation key and a global
+		// command would also trigger the command in whichever context has
+		// control, opening the popup window on top of the menu.
+	if (await menuState.isOpen()) {
 		log("command ignored, menu is open:", command);
 		return;
 	}
@@ -663,7 +598,7 @@ export default function init(
 	({ popupLink } = context);
 
 	enableCommands("init");
-	checkMenuNotAlreadyOpen();
+	menuState.checkAlreadyOpen();
 
 		// the worker handles commands from here on, so start loading the
 		// settings now.  the control callback below waits for a lock, so on a
@@ -681,7 +616,7 @@ export default function init(
 			// where a page context (the hidden popup) needs to start
 			// listening for commands, since the worker is gone
 		enableCommands("took control");
-		checkMenuNotAlreadyOpen();
+		menuState.checkAlreadyOpen();
 
 			// update this flag in case the popup gets hidden or closed while the user
 			// is navigating recents by some mechanism other than releasing the modifier

@@ -651,6 +651,30 @@ describe("toolbar menu open", () => {
 		expect(popupWindow.create).toHaveBeenCalledTimes(1);
 	});
 
+		// the menu was closed and opened again, and the first one's disconnect
+		// arrived after the second one had connected.  putting the onCommand
+		// listener back then would keep Chrome from sending the menu its keys.
+	it("the worker still doesn't listen for commands when an old menu's port closes late", async () => {
+		await loadContext("/background.html");
+		await flush();
+
+		const oldPort = makeMenuPort();
+		const newPort = makeMenuPort();
+		const listenerCount = () => chrome.commands.onCommand._listeners().length;
+
+		expect(listenerCount()).toBe(1);
+
+		chrome.runtime.onConnect.dispatch(oldPort);
+		chrome.runtime.onConnect.dispatch(newPort);
+		oldPort.disconnect();
+		await flush();
+		expect(listenerCount()).toBe(0);
+
+		newPort.disconnect();
+		await flush();
+		expect(listenerCount()).toBe(1);
+	});
+
 	it("a getContexts() failure doesn't drop commands", async () => {
 		const worker = await loadContext("/background.html");
 

@@ -32,9 +32,9 @@ function handleCommandError(
 	// arrived, so a shortcut that seems to do nothing shows whether it was
 	// never received, ignored, or stuck waiting on the previous command or a
 	// lock.  the age is measured from receivedTime, not from being queued,
-	// since handleCommand() can itself wait seconds on isMenuOpen() before
-	// queuing.  returns a function that runs the task, unless the command is
-	// too old by then.
+	// since handleCommand() can itself wait seconds on menuState.isOpen()
+	// before queuing.  returns a function that runs the task, unless the
+	// command is too old by then.
 function trackCommand(
 	command,
 	task,

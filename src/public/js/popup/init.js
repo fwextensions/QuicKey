@@ -31,7 +31,7 @@ if (gIsMenu) {
 		// can reliably tell whether it's open.  the browser releases the lock
 		// as soon as this page goes away, unlike getContexts(), which can
 		// return a stale POPUP context after the menu closes.  the name must
-		// match MenuOpenLockName in background/popup-utils.js.
+		// match MenuOpenLockName in shared/menuState.js.
 	navigator.locks.request("__menu-open__", () => new Promise(() => {}));
 }
 const gInitTime = performance.now();

@@ -84,11 +84,19 @@ async function flush(
 function connectPort(
 	name)
 {
+	const messageListeners = [];
+	const disconnectListeners = [];
 	const port = {
 		name,
 		postMessage: vi.fn(),
-		onMessage: { addListener: () => {} },
-		onDisconnect: { addListener: () => {} },
+		onMessage: { addListener: (fn) => messageListeners.push(fn) },
+		onDisconnect: { addListener: (fn) => disconnectListeners.push(fn) },
+			// close the page the way picking an item does.  without the message,
+			// closing it this soon would be taken for a double-press.
+		closeByPick: () => {
+			messageListeners.forEach((fn) => fn("pickedItem", port));
+			disconnectListeners.forEach((fn) => fn(port));
+		},
 	};
 
 	chrome.runtime.onConnect.dispatch(port);
@@ -129,6 +137,28 @@ describe("the controller's messages to the popup", () => {
 
 		expect(menuPort.postMessage).toHaveBeenCalledExactlyOnceWith({ message: "tabActivated" });
 		expect(popupPort.postMessage).not.toHaveBeenCalled();
+	});
+
+	it("go to the newer menu when an older one's port closes late", async () => {
+		const popupPort = connectPort("popup");
+		const oldMenuPort = connectPort("menu");
+		const newMenuPort = connectPort("menu");
+
+		oldMenuPort.closeByPick();
+		chrome.tabs.onActivated.dispatch({ tabId: 1, windowId: 1 });
+		await flush();
+
+		expect(newMenuPort.postMessage).toHaveBeenCalledExactlyOnceWith({ message: "tabActivated" });
+		expect(popupPort.postMessage).not.toHaveBeenCalled();
+
+			// with no menu open, they go back to the popup
+		newMenuPort.closeByPick();
+		chrome.commands.onCommand.dispatch(OpenPopupCommand);
+		await flush();
+
+		expect(popupPort.postMessage)
+			.toHaveBeenCalledExactlyOnceWith({ message: "modifySelected", direction: 1 });
+		expect(newMenuPort.postMessage).toHaveBeenCalledOnce();
 	});
 
 	it("close the popup window when its port can't deliver them", async () => {

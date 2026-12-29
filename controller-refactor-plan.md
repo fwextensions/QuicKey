@@ -24,13 +24,13 @@ and 6e, which are bug fixes, and 5, 6b and 6c, which say what they change.
 | 4b | Take the `fix/menu-double-press` fix | done, now on `dev` too. The fix was checked on a Mac |
 | 5 | The popup fills in its own state when it takes control | done, checked in Chrome |
 | 6a | Command queue module | done, checked in Chrome |
-| 6b | Menu-state module | not started |
+| 6b | Menu-state module | done, checked in Chrome |
 | 6c | One age policy for events | not started |
 | 6d | One function that decides what each shortcut does | not started |
 | 6e | Hold presses until the popup page is ready | not started |
 | 7 | Cleanup | not started |
 
-Next is step 6b. Repeat "Checks in Chrome" below after each step.
+Next is step 6c. Repeat "Checks in Chrome" below after each step.
 
 An earlier attempt at steps 1 to 4 is on `claude/optimistic-davinci-yit9ru`,
 based on c099c0a. `dev` never took it, and has since moved 58 commits. Merging
@@ -88,7 +88,7 @@ module-level defaults.
 | `startingUp`, `activeTab`, `navigatingRecents`, `navigateRecentsWithPopup` | `shared/state.js`, a mutable singleton that four modules read and write |
 | `currentWindowLimitRecents`, `settingsLoaded`, `missedSettingChange` | module variables in `commandHandlers.js` |
 | `lastOpenPromise`, `lastTogglePromise`, `lastRecentsCommandEnd`, `commandCount` | module variables in `commandHandlers.js`, until step 6a |
-| `menuOpen`, `commandsEnabled`, `watchingMenuClose` | module variables in `commandHandlers.js` |
+| `menuOpen`, `commandsEnabled`, `watchingMenuClose` | module variables in `commandHandlers.js`, until step 6b moved all but `commandsEnabled` |
 | `ports`, `sendPopupMessage` | passed to `initEventController()`, then copied into module variables in both handler modules |
 | `windowID`, `tabID`, `isVisible`, `isHiddenInTab`, `hideBehavior`, `lastActiveTab`, the popup's size | module variables in `popup-window.js`, one copy per context |
 | `lastWindowID` | module variable in `tabEventHandlers.js` |
@@ -548,11 +548,15 @@ Opening the popup to navigate recents still ignores staleness, as it did before.
 
 #### 6b: menu-state module
 
-One module owns whether the menu is open. It replaces `ports.menu` and
-`menuOpen`, and asks the `__menu-open__` lock when it hasn't seen a menu port.
+`shared/menuState.js` owns whether the menu is open. It replaces `ports.menu` and
+`menuOpen`, and holds the code that checks the `__menu-open__` lock, which it asks
+when it hasn't seen a menu's port close. `background.js` gets the menu's port from
+it, and `commandHandlers.js` passes it functions to call when the menu opens and
+closes.
 
 Behavior change: a late disconnect from an old menu's port no longer marks a
-newly opened menu as closed.
+newly opened menu as closed. The tab picked in the old menu is still added to the
+recents right away.
 
 #### 6c: one age policy for events
 

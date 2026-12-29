@@ -19,6 +19,7 @@ import { CommandIDs } from "@/background/constants";
 import log from "@/background/persistent-log";
 import { startController } from "@/shared/controller";
 import { ControllerChannel } from "@/shared/controller-api";
+import menuState from "@/shared/menuState";
 import { connect } from "@/lib/ipc";
 
 if (globalThis.DEBUG) {
@@ -62,7 +63,8 @@ function getMenuShortcut()
 }
 
 
-const ports = {};
+	// the port the popup window's page connected, while it's open
+let popupPort = null;
 	// handleStartup() reads the reason synchronously to decide whether this
 	// is a cold start, and waits on the promise for the rest of the details
 let installReason = null;
@@ -77,8 +79,8 @@ let installedPromise = new Promise(resolve => {
 	// how the controller reaches the popup window or the toolbar menu, through
 	// the ports their pages connect when they load
 const popupLink = {
-	isPopupConnected: () => Boolean(ports.popup),
-	isMenuConnected: () => Boolean(ports.menu),
+	isPopupConnected: () => Boolean(popupPort),
+	isMenuConnected: () => Boolean(menuState.port),
 
 	async notify(
 		message,
@@ -86,7 +88,7 @@ const popupLink = {
 	{
 		try {
 				// default to sending the message to the menu if it's open
-			(ports.menu || ports.popup).postMessage({ message, ...payload });
+			(menuState.port || popupPort).postMessage({ message, ...payload });
 
 			if (chrome.runtime.lastError) {
 DEBUG && console.log("==== popupLink.notify() after postMessage", chrome.runtime.lastError);
@@ -206,7 +208,10 @@ DEBUG && console.log("== onConnect", port.name, state.startingUp);
 		// interacting with us, so their tab activity is real and should be
 		// recorded from here on
 	state.startingUp = false;
-	ports[port.name] = port;
+
+	if (port.name == "popup") {
+		popupPort = port;
+	}
 
 // TODO: this only needs to be done for the menu case
 	port.onMessage.addListener(message => {
@@ -227,11 +232,11 @@ DEBUG && console.log("== onConnect", port.name, state.startingUp);
 	});
 
 	port.onDisconnect.addListener(port => {
-		ports[port.name] = null;
 		state.activeTab = null;
 //console.log("---- background: onDisconnect", port.name);
 
 		if (port.name == "popup") {
+			popupPort = null;
 // TODO: remove popupWindow.isOpen?
 //			if (popupWindow.isOpen) {
 				popupWindow.close("popup-port-disconnected");
@@ -269,7 +274,7 @@ DEBUG && console.log("== onConnect", port.name, state.startingUp);
 chrome.runtime.onUpdateAvailable.addListener(details => {
 	function restartExtension()
 	{
-		if (!ports.menu && !popupWindow.isVisible) {
+		if (!menuState.port && !popupWindow.isVisible) {
 DEBUG && console.log("=== reloading");
 			chrome.runtime.reload();
 		} else {
