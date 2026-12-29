@@ -191,6 +191,34 @@ describe("worker alone", () => {
 
 		expect(popupWindow.create).toHaveBeenCalledOnce();
 	});
+
+		// the popup's stored size can take seconds to read on a cold start
+	it.each([
+		["the open shortcut gives up", OpenPopupCommand, 0],
+			// it has already set navigatingRecents by then
+		["alt-shift-A still opens the popup", PreviousTabCommand, 1],
+	])("when reading the popup's size takes too long, %s", async (name, command, createCount) => {
+		const { promise, resolve } = Promise.withResolvers();
+
+		settings.get.mockImplementationOnce(() =>
+			Promise.resolve({ ...DefaultSettings, navigateRecentsWithPopup: true }));
+		popupWindow.seedSize.mockImplementationOnce(() => promise);
+
+		await loadContext("/background.html");
+		await flush();
+
+		chrome.commands.onCommand.dispatch(command);
+		await flush();
+		expect(popupWindow.seedSize).toHaveBeenCalledOnce();
+
+		const nowSpy = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 5001);
+
+		resolve();
+		await flush();
+		nowSpy.mockRestore();
+
+		expect(popupWindow.create).toHaveBeenCalledTimes(createCount);
+	});
 });
 
 

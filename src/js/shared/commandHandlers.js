@@ -1,5 +1,5 @@
 import { addTab } from "@/shared/addTab";
-import { enqueue } from "@/shared/enqueue";
+import { createCommandQueue } from "@/shared/commandQueue";
 import state from "@/shared/state";
 import control from "@/shared/control";
 import { addListener, removeListener } from "@/shared/controlledEvent";
@@ -30,27 +30,17 @@ const MirroredSettingKeys = [
 ];
 
 const tracker = trackers.background;
-let lastTogglePromise = Promise.resolve();
-	// when the last command in the lastTogglePromise queue finished.  those
-	// commands switch tabs, so the active tab a shortcut was pressed on is
-	// out of date once one of them finishes after the press.
-let lastRecentsCommandEnd = 0;
-let lastOpenPromise = Promise.resolve();
+	// opening the popup has its own queue, separate from the commands that can
+	// switch tabs.  when one of those finishes after a shortcut was pressed, the
+	// active tab the shortcut came with is out of date.
+const openQueue = createCommandQueue();
+const recentsQueue = createCommandQueue();
 	// resolves once the settings that commands depend on have been loaded
 let settingsLoaded = Promise.resolve();
 let missedSettingChange = false;
 	// how this context reaches the popup or the toolbar menu
 let popupLink;
 
-
-	// report a failed command once, the same way other caught errors are, and
-	// let the command queue it came from carry on
-function handleCommandError(
-	error)
-{
-	tracker.exception(error);
-	console.error(error);
-}
 
 	// whether the toolbar menu is open, tracked through its port connecting
 	// and disconnecting.  chrome broadcasts runtime.onConnect to every
@@ -181,92 +171,11 @@ async function shouldIgnoreCommands()
 	return isMenuOpen().catch(() => menuOpen === true);
 }
 
-	// numbers each command in the log, so its later steps can be matched up
-let commandCount = 0;
-
-	// a command older than this when it gets its turn is dropped rather than
-	// run.  when chrome.storage stalls, the storage lock can be held for 30 s
-	// or more, and every toggle queued behind it would then flip tabs out from
-	// under the user long after they gave up, the same hazard sw.js guards
-	// against with MaxCachedEventAge for events replayed after a worker start.
-	// it was 2 s, but a toggle pressed right after a cold start could spend
-	// that long just flushing the replayed focus change's addTab, so it was
-	// dropped even though the user was still waiting on it.
-const MaxCommandAge = 5000;
 	// how long a toggle waits for the activation of the tab it switched to.
 	// the activation normally lands within ~250 ms.  if the tab was already
 	// active, none is coming, and without a limit the wait would hold up every
 	// command queued behind it until the user switched tabs some other way.
 const MaxActivationWait = 1000;
-
-	// log a command's progress through the queue, with the time since it
-	// arrived, so a shortcut that seems to do nothing shows whether it was
-	// never received, ignored, or stuck waiting on the previous command or a
-	// lock.  the age is measured from receivedTime, not from being queued,
-	// since handleCommand() can itself wait seconds on isMenuOpen() before
-	// queuing.  fn gets a function that returns whether the command is now
-	// too old, so it can bail out before a late side effect.  fn also gets an
-	// endPhase(name) function, like the storage tasks', that records the time
-	// since the previous phase.  the phases are logged with the finished line,
-	// so a slow command shows which step the time went to.
-function trackCommand(
-	command,
-	fn,
-	receivedTime = Date.now())
-{
-	const id = ++commandCount;
-	const elapsed = () => `${Date.now() - receivedTime} ms`;
-	const phases = {};
-	let phaseStart;
-	const endPhase = (phase) => {
-		const now = Date.now();
-
-		phases[phase] = now - phaseStart;
-		phaseStart = now;
-	};
-	const isStale = () => {
-		const stale = Date.now() - receivedTime > MaxCommandAge;
-
-		stale && log(`command #${id} dropped after`, elapsed());
-
-		return stale;
-	};
-
-	log(`command #${id} queued:`, command, "after", elapsed());
-
-	return async () => {
-		log(`command #${id} started after`, elapsed());
-
-		if (isStale()) {
-			return;
-		}
-
-		phaseStart = Date.now();
-
-		try {
-			return await fn(isStale, endPhase);
-		} finally {
-			log(`command #${id} finished after`, elapsed(),
-				...(Object.keys(phases).length ? [phases] : []));
-		}
-	};
-}
-
-
-	// queue a command that can switch tabs behind the previous one, and record
-	// when it finishes, so a later command can tell whether its shortcut's
-	// tab is still the active one
-function enqueueRecentsCommand(
-	task)
-{
-	lastTogglePromise = enqueue(lastTogglePromise, async () => {
-		try {
-			return await task();
-		} finally {
-			lastRecentsCommandEnd = Date.now();
-		}
-	}, handleCommandError);
-}
 
 async function handleCommand(
 	command,
@@ -284,32 +193,27 @@ async function handleCommand(
 	switch (command) {
 		case OpenPopupCommand:
 		case FocusPopupCommand:
-				// enqueue() keeps the chain going if a call throws.  we need to
-				// wait for the previous call to openPopupWindow() to settle
-				// before calling it again in case the user is spamming alt-Q.
-				// without waiting, the second key press would find the
+				// the queue waits for the previous call to openPopupWindow() to
+				// settle before calling it again, in case the user is spamming
+				// alt-Q.  without waiting, the second key press would find the
 				// first one hadn't finished opening yet and tell the partially
 				// loaded popup to close and open a new one.  rinse and repeat.
-			lastOpenPromise = enqueue(lastOpenPromise,
-				trackCommand(command,
-					(isStale, endPhase) => openPopupWindow(command === FocusPopupCommand,
-						isStale, endPhase, tab),
-					receivedTime),
-				handleCommandError);
+			openQueue.add(command,
+				(context) => openPopupWindow(context, command === FocusPopupCommand),
+				{ receivedTime, tab });
 			break;
 
 		case PreviousTabCommand:
 		case NextTabCommand:
-			enqueueRecentsCommand(trackCommand(command, (isStale, endPhase) => settingsLoaded.then(() => {
-				endPhase("settings");
+			recentsQueue.add(command, (context) => settingsLoaded.then(() => {
+				context.endPhase("settings");
 
 				return navigateRecents(
+					context,
 					command === PreviousTabCommand ? -1 : 1,
-					state.currentWindowLimitRecents,
-					endPhase,
-					tab
+					state.currentWindowLimitRecents
 				);
-			}), receivedTime));
+			}), { receivedTime, tab });
 			break;
 
 		case ToggleTabsCommand:
@@ -334,12 +238,10 @@ async function getFocusedDevTools()
 	}
 }
 
-	// commandTab is the active tab that onCommand passed, if any
+	// context is what the command queue passes to each command
 async function openPopupWindow(
-	focusSearch = false,
-	isStale = () => false,
-	endPhase = () => {},
-	commandTab)
+	{ isStale, endPhase, tab: commandTab },
+	focusSearch = false)
 {
 	const isOpen = await popupWindow.isOpen();
 
@@ -429,11 +331,11 @@ async function openPopupWindow(
 }
 
 async function navigateRecents(
+	context,
 	direction,
-	limitToCurrentWindow,
-	endPhase = () => {},
-	commandTab)
+	limitToCurrentWindow)
 {
+	const { endPhase, tab: commandTab } = context;
 		// track whether the user is navigating farther back in the stack
 	const label = toolbarIcon.isNormal ? "single" : "repeated";
 	const action = direction == -1 ? "previous" : "next";
@@ -465,8 +367,10 @@ async function navigateRecents(
 						// since the popup isn't currently open, we rely on it
 						// to detect that it's being opened to navigate recents
 						// and then change the selection instead of sending it
-						// the modifySelected message below
-					await openPopupWindow(false, undefined, endPhase, commandTab);
+						// the modifySelected message below.  open it however
+						// late it is, since giving up partway would leave
+						// navigatingRecents set with no popup.
+					await openPopupWindow({ ...context, isStale: () => false });
 				} else {
 					popupLink.notify("modifySelected", {
 						direction: -direction,
@@ -534,7 +438,7 @@ export function toggleRecentTabs(
 		// whether this context is the one that's told about tab events
 	let hasControl = true;
 
-	enqueueRecentsCommand(trackCommand(command, (isStale, endPhase) => settingsLoaded
+	recentsQueue.add(command, ({ isStale, endPhase, tab: commandTab }) => settingsLoaded
 			// if the user navigated to a tab but hasn't waited for the min
 			// dwell time before toggling back, the current tab has to become
 			// the most recent before we toggle.  when the shortcut gave us the
@@ -574,7 +478,7 @@ export function toggleRecentTabs(
 				});
 			}
 
-			return receivedTime > lastRecentsCommandEnd ? activeTab : null;
+			return receivedTime > recentsQueue.lastEndTime ? commandTab : null;
 		})
 		.then((currentTab) => {
 			tabToAdd = isAddableTab(currentTab) ? currentTab : null;
@@ -657,7 +561,7 @@ export function toggleRecentTabs(
 			tracker.event("recents",
 				fromShortcut ? "toggle-shortcut" : "toggle");
 		}),
-		receivedTime));
+		{ receivedTime, tab: activeTab });
 }
 
 

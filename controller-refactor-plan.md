@@ -8,8 +8,8 @@ written against `dev` at c099c0a in October 2026. It was rewritten for
 a3b76a5 (v2.5.5). It's on the `v3` branch, which is kept rebased on `dev`.
 
 Steps 1 to 7 are refactors. Behavior shouldn't change, and each step leaves
-`npm run test:all` green and can ship on its own. Steps 4a and 4b are bug fixes
-that belong between them.
+`npm run test:all` green and can ship on its own. The exceptions are steps 4a, 4b
+and 6e, which are bug fixes, and 5, 6b and 6c, which say what they change.
 
 
 ## Status
@@ -23,10 +23,14 @@ that belong between them.
 | 4a | Stop the menu cutting off the popup's `ipc` channels | done, checked in Chrome |
 | 4b | Take the `fix/menu-double-press` fix | done, now on `dev` too. The fix was checked on a Mac |
 | 5 | The popup fills in its own state when it takes control | done, checked in Chrome |
-| 6 | Split `commandHandlers.js` | not started |
+| 6a | Command queue module | done, checked in Chrome |
+| 6b | Menu-state module | not started |
+| 6c | One age policy for events | not started |
+| 6d | One function that decides what each shortcut does | not started |
+| 6e | Hold presses until the popup page is ready | not started |
 | 7 | Cleanup | not started |
 
-Next is step 6. Repeat "Checks in Chrome" below after each step.
+Next is step 6b. Repeat "Checks in Chrome" below after each step.
 
 An earlier attempt at steps 1 to 4 is on `claude/optimistic-davinci-yit9ru`,
 based on c099c0a. `dev` never took it, and has since moved 58 commits. Merging
@@ -83,7 +87,7 @@ module-level defaults.
 |---|---|
 | `startingUp`, `activeTab`, `navigatingRecents`, `navigateRecentsWithPopup` | `shared/state.js`, a mutable singleton that four modules read and write |
 | `currentWindowLimitRecents`, `settingsLoaded`, `missedSettingChange` | module variables in `commandHandlers.js` |
-| `lastOpenPromise`, `lastTogglePromise`, `lastRecentsCommandEnd`, `commandCount` | module variables in `commandHandlers.js` |
+| `lastOpenPromise`, `lastTogglePromise`, `lastRecentsCommandEnd`, `commandCount` | module variables in `commandHandlers.js`, until step 6a |
 | `menuOpen`, `commandsEnabled`, `watchingMenuClose` | module variables in `commandHandlers.js` |
 | `ports`, `sendPopupMessage` | passed to `initEventController()`, then copied into module variables in both handler modules |
 | `windowID`, `tabID`, `isVisible`, `isHiddenInTab`, `hideBehavior`, `lastActiveTab`, the popup's size | module variables in `popup-window.js`, one copy per context |
@@ -367,7 +371,7 @@ Creating it with a warm worker took 200 to 240 ms.
 soon as it was ready. That isn't in this plan. It makes the popup the usual
 holder, and a frozen page would keep the lock without running anything, which
 that branch handled with a check that needs Chrome 132. The manifest allows
-119. Its `popupSession.js` is worth using in step 6.
+119. Step 6d uses the idea behind its `popupSession.js`, but not its tracked state.
 
 
 ## Before and after
@@ -530,18 +534,56 @@ navigating recents, the tabs they passed through were recorded as visits.
 
 ### Step 6: split `commandHandlers.js`
 
-- A menu-state module that owns whether the menu is open and replaces the
-  three sources.
-- A command queue module that owns `trackCommand()`, the two queues and
-  staleness, and passes each command one context object instead of
-  `isStale`, `endPhase` and `commandTab` as separate parameters.
-- One age policy for events. The replay hands each handler the time the
-  event arrived, and `handleCommand()` measures from that.
+In five pieces, each committed separately.
 
-- Port `popupSession.js` from `feature/controller-handoff`. It's a pure function
-  that takes the popup's state and an event, and returns the next state and what
-  to do. It puts the decisions about what each shortcut does in one place, and
-  holds a press that arrives while the popup is loading until it's ready.
+#### 6a: command queue module
+
+`shared/commandQueue.js` owns `trackCommand()` and staleness.
+`createCommandQueue()` makes each of the two queues. Every command gets one
+context object, `{ receivedTime, tab, isStale(), endPhase() }`, instead of
+`isStale`, `endPhase` and `commandTab` as separate parameters.
+
+Opening the popup to navigate recents still ignores staleness, as it did before.
+`navigatingRecents` is already set by then, so giving up would leave it stuck on.
+
+#### 6b: menu-state module
+
+One module owns whether the menu is open. It replaces `ports.menu` and
+`menuOpen`, and asks the `__menu-open__` lock when it hasn't seen a menu port.
+
+Behavior change: a late disconnect from an old menu's port no longer marks a
+newly opened menu as closed.
+
+#### 6c: one age policy for events
+
+A command's age is measured from when the event arrived. That time is lost twice on
+a cold start, once in the `sw.js` replay and again in the queue in
+`controlledEvent.js`, so both have to pass it on. The 1 s limit in
+`controlledEvent.js` still has to count from when it queued the event, or a slow
+start would drop shortcuts that are still wanted.
+
+Behavior change: the 5 s limit on a command includes the worker's start, so very
+slow starts may drop more presses.
+
+#### 6d: one function that decides what each shortcut does
+
+A pure function takes the popup's state and the shortcut, and returns what to do.
+The idea is from `popupSession.js` on `feature/controller-handoff`, but that isn't
+ported as it is. It remembers whether the popup is visible or hidden, which can go
+stale like the other copies of state that this plan removes. It would also move the
+selection where the shortcut now shows the popup again, when the popup is open but
+another window has the focus. And it predates the devtools and multi-monitor
+handling. So the function gets the state read at the time of the press, as now.
+
+#### 6e: hold presses until the popup page is ready
+
+A press that arrives before the popup's page has added its message listener is lost,
+and one that arrives before the page's port connects closes the popup. Both are from
+reading the code, and haven't been reproduced in Chrome. 2e4cbe2 only covers presses
+that arrive after the listener is added. Hold them until the page says it's ready.
+
+`background-popup-link.test.js` expects the popup to close when no port is
+connected, so that test has to change.
 
 ### Step 7: cleanup
 
