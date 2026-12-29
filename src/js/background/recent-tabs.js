@@ -31,7 +31,7 @@ function titleOrURL(
 	if (!tab) {
 		return "NO TAB";
 	} else {
-		return (tab.title || tab.url).slice(0, length);
+		return (tab.title || tab.url || "").slice(0, length);
 	}
 }
 
@@ -131,10 +131,11 @@ DEBUG && console.log("=== existing tabs", tabIDs.length, Object.keys(tabsByID).l
 		// create a dictionary of the new tabs by the URL and
 		// unsuspendURL, if any, so that a recent that had been
 		// saved unsuspended and then was later suspended could
-		// match up with the fresh, suspended tab
+		// match up with the fresh, suspended tab.  leave out tabs with no
+		// URL, so a recent that's also missing one can't match them.
 	freshTabs.forEach(tab => {
 		addURLs(tab);
-		freshTabsByURL[tab.url] = tab;
+		tab.url && (freshTabsByURL[tab.url] = tab);
 		tab.unsuspendURL && (freshTabsByURL[tab.unsuspendURL] = tab);
 	});
 

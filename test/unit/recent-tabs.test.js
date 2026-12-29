@@ -290,6 +290,24 @@ describe("recent-tabs updateAll() / updateFromFreshTabs", () => {
 		await expect(recentTabs.updateAll()).resolves.toMatchObject({ pendingCount: 2 });
 	});
 
+	it("doesn't match a recent with no URL to a tab that has none either", async () => {
+		store._seed({
+			tabIDs: [10, 11],
+			tabsByID: {
+				10: { id: 10, windowId: 1, lastVisit: 100 },
+				11: { id: 11, url: "https://a.example.com/", windowId: 1, lastVisit: 200 },
+			},
+		});
+		chrome.tabs.query = vi.fn(() => Promise.resolve([
+			tab(20, undefined),
+			tab(21, "https://a.example.com/"),
+		]));
+
+		await recentTabs.updateAll();
+
+		expect(store._dump().tabIDs).toEqual([21]);
+	});
+
 	it("doesn't store the counts it reports to the caller", async () => {
 		store._seed({ tabIDs: [], tabsByID: {} });
 		chrome.tabs.query = vi.fn(() => Promise.resolve([]));
@@ -455,6 +473,18 @@ describe("recent-tabs getAll()", () => {
 		await recentTabs.getAll(false);
 
 		expect(chrome.tabs.query).toHaveBeenCalledTimes(2);
+	});
+
+	it("returns every tab when one of them has no URL", async () => {
+		chrome.tabs.query = vi.fn(() => Promise.resolve([
+			tab(1, "https://a.example.com/"),
+			tab(2, undefined),
+			tab(3, "https://c.example.com/"),
+		]));
+
+		const tabs = await recentTabs.getAll(false);
+
+		expect(tabs.map(({ id }) => id)).toEqual([1, 2, 3]);
 	});
 
 		// the popup's recents list skips anything without a lastVisit, and
