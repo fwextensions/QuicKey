@@ -7,39 +7,46 @@ import SearchDemo from "../components/SearchDemo.astro";
 import { shortcuts } from "../data/shortcuts.js";
 import { url } from "../data/site.js";
 
+// anim is the name of an animation in src/scripts/feature-keys.js
 const features = [
 	{
 		combos: [shortcuts.openPopup],
+		anim: "hold",
 		title: "Recent tabs menu",
 		text: "Hold the modifier and tap through the last 50 tabs you visited, in order of recency.  Release to switch.",
 		guide: "mru",
 	},
 	{
 		combos: [shortcuts.toggleRecent],
+		anim: "pressTwice",
 		title: "Instant toggle",
 		text: "Flip between the two most recent tabs with one shortcut.",
 		guide: "mru",
 	},
 	{
 		combos: [shortcuts.focusSearch],
+		anim: "press",
 		title: "Quicksilver-style search",
 		text: "Searches that match the start of words or capital letters rank higher, so just a few letters can find the right tab.",
 		guide: "search-for-a-tab-quickly",
 	},
 	{
 		combos: [shortcuts.searchBookmarks, shortcuts.searchHistory],
+		anim: "type",
 		title: "Bookmarks and history",
 		text: "Search your bookmarks or the last 2000 pages of browser history from the same box.",
 		guide: "bookmarks",
 	},
 	{
 		combos: [shortcuts.closeTab],
+		anim: "press",
 		title: "Close and reopen tabs",
 		text: "Close the selected tab from the list, or reopen any of the 25 most recently closed ones.",
 		guide: "close-and-reopen-tabs",
 	},
 	{
 		combos: [shortcuts.moveTabLeft, shortcuts.moveTabRight],
+		anim: "press",
 		title: "Move tabs",
 		text: "Pull a tab from another window and put it next to the current one, without touching the mouse.",
 		guide: "move-tabs",
@@ -64,9 +71,9 @@ const features = [
 		<section class="features" aria-labelledby="features-title">
 			<h2 id="features-title">Keep your hands on the keyboard</h2>
 			<ul class="feature-cards">
-				{features.map(({ combos, title, text, guide }) => (
+				{features.map(({ combos, anim, title, text, guide }) => (
 					<li>
-						<div class="feature-keys">{combos.map((combo) => <Keys combo={combo} />)}</div>
+						<div class="feature-keys" data-anim={anim}>{combos.map((combo) => <span><Keys combo={combo} /></span>)}</div>
 						<h3><a href={url(`/guide/#${guide}`)}>{title}</a></h3>
 						<p>{text}</p>
 					</li>
@@ -85,6 +92,10 @@ const features = [
 			<a class="button button-large button-secondary" href={url("/ctrl-tab/")}>Learn how</a>
 		</section>
 	</main>
+
+	<script>
+		import "../scripts/feature-keys.js";
+	</script>
 
 	<script is:inline define:vars={{ guideURL: url("/guide/") }}>
 			// the guide used to be this page, so send links to its sections,
@@ -187,6 +198,17 @@ const features = [
 		gap: 6px 14px;
 		min-height: 27px;
 		font-size: 17px;
+	}
+
+		/* a pressed key moves down and its shadow moves up by the same amount, which
+		   leaves an outline of the key where it was */
+	.feature-keys :global(kbd) {
+		transition: transform 0.1s ease-out, box-shadow 0.1s ease-out;
+	}
+
+	.feature-keys :global(kbd.pressed) {
+		box-shadow: 0 -6px 0 var(--border);
+		transform: translateY(6px);
 	}
 
 	.feature-cards h3 {
