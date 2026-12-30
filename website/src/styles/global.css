@@ -19,6 +19,7 @@
 	--accent-tint: light-dark(#eef0f4, #1d212b);
 	--accent-border: light-dark(#c6ccda, #454b5e);
 	--success: light-dark(#1a7f37, #3fb950);
+	--shadow-faint: light-dark(rgba(20, 24, 60, 0.1), rgba(0, 0, 0, 0.45));
 	--shadow: light-dark(rgba(20, 24, 60, 0.16), rgba(0, 0, 0, 0.5));
 
 	--font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
@@ -313,6 +314,16 @@ html:not([data-os]) [data-os-only]:not([data-os-only~="win"]) {
 	font-size: 14px;
 }
 
+@keyframes header-shadow {
+	from {
+		box-shadow: 0 2px 10px transparent;
+	}
+
+	to {
+		box-shadow: 0 2px 10px var(--shadow-faint);
+	}
+}
+
 /* keep the header in view, so that the sidebar always fits in the space below it.
    In narrower windows, the header scrolls away and the sidebar is above the
    text. */
@@ -330,6 +341,20 @@ html:not([data-os]) [data-os-only]:not([data-os-only~="win"]) {
 		z-index: 1;
 		height: var(--header-height);
 		background: var(--bg);
+	}
+
+		/* fade in a shadow over the first 40px of scrolling.  Browsers without
+		   scroll-driven animations just show the border.  Don't use the animation
+		   shorthand here, because the minifier merges the timeline into it, which
+		   browsers reject. */
+	@supports (animation-timeline: scroll()) {
+		.site-header {
+			animation-name: header-shadow;
+			animation-timing-function: linear;
+			animation-fill-mode: both;
+			animation-timeline: scroll();
+			animation-range: 0 40px;
+		}
 	}
 
 	.sidebar {
