@@ -126,6 +126,9 @@ export default class App extends React.Component {
 		// resize event while the window stays that way
 	reportedCollapsedBorders = false;
 	navigatingRecents = false;
+		// whether the first list of tabs has loaded, so messages that move the
+		// selection have something to act on
+	ready = false;
 		// the tab whose monitor the popup stays on while navigating recents
 	recentsScreenTab = null;
 		// the tab the popup was last opened over, and the last size it asked
@@ -233,38 +236,7 @@ export default class App extends React.Component {
 
 	componentDidMount()
 	{
-		this.loadTabs()
-			.then(tabs => {
-					// by the time we get here, the settings promise will
-					// already have resolved and updated this.settings, so
-					// this will look for the correct MRU key
-				const shiftMRUKey = this.settings.shortcuts[k.Shortcuts.MRUSelect];
-				const mruKey = shiftMRUKey.toLocaleLowerCase();
-
-					// after the recent tabs have been loaded and scored,
-					// apply any shortcuts that were recorded during init
-				this.props.initialShortcuts.forEach(shortcut => {
-					if (shortcut == mruKey) {
-						this.modifySelected(1, true);
-					} else if (shortcut == shiftMRUKey) {
-						this.modifySelected(-1, true);
-					}
-				});
-
-				this.props.tracker.set("tabCount", tabs.length);
-
-				if (this.navigatingRecents) {
-						// since the popup has just been opened and we're navigating
-						// recents, simulate getting a message from the background
-						// telling us to move the selection to the next tab and
-						// focus it, since the timing on getting a real message
-						// from the background after opening is tricky
-					return this.popupApi.modifySelected({
-						navigatingRecents: true,
-						direction: 1
-					});
-				}
-			});
+		this.loadFirstTabs();
 
 		if (this.props.isPopup) {
 				// we're being opened in a popup window, so add the event
@@ -299,6 +271,7 @@ export default class App extends React.Component {
 					// it's always connected, and it never sees the menu.
 				popupLink: {
 					isPopupConnected: () => true,
+					isPopupReady: () => true,
 					isMenuConnected: () => false,
 					notify: (
 						message,
@@ -351,6 +324,8 @@ export default class App extends React.Component {
 				this.port.onMessage.removeListener(this.onMessage);
 				this.port = port;
 				this.port.onMessage.addListener(this.onMessage);
+					// a new worker doesn't know that this page loaded long ago
+				this.tellBackgroundReady();
 			}
 		});
 
@@ -366,6 +341,65 @@ export default class App extends React.Component {
 			// list, like when hovering a tab whose icon was dropped from
 			// memory.  pick that up so the row doesn't keep a stale fallback.
 		chrome.tabs.onUpdated.addListener(this.onTabUpdated);
+	}
+
+
+	loadFirstTabs()
+	{
+		return this.loadTabs()
+			.then(tabs => {
+					// by the time we get here, the settings promise will
+					// already have resolved and updated this.settings, so
+					// this will look for the correct MRU key
+				const shiftMRUKey = this.settings.shortcuts[k.Shortcuts.MRUSelect];
+				const mruKey = shiftMRUKey.toLocaleLowerCase();
+
+					// after the recent tabs have been loaded and scored,
+					// apply any shortcuts that were recorded during init
+				this.props.initialShortcuts.forEach(shortcut => {
+					if (shortcut == mruKey) {
+						this.modifySelected(1, true);
+					} else if (shortcut == shiftMRUKey) {
+						this.modifySelected(-1, true);
+					}
+				});
+
+				this.props.tracker.set("tabCount", tabs.length);
+
+				if (this.navigatingRecents) {
+						// since the popup has just been opened and we're navigating
+						// recents, simulate getting a message from the background
+						// telling us to move the selection to the next tab and
+						// focus it, since the timing on getting a real message
+						// from the background after opening is tricky
+					return this.popupApi.modifySelected({
+						navigatingRecents: true,
+						direction: 1
+					});
+				}
+			})
+				// say so even if the load failed, so the background doesn't hold
+				// messages for the rest of this page's life
+			.finally(() => {
+				this.ready = true;
+				this.tellBackgroundReady();
+			});
+	}
+
+
+		// the background holds any shortcut pressed while this page was loading
+		// until it hears this.  before the tabs have loaded, there's nothing to
+		// select, and loading them resets the selection.  the menu doesn't need
+		// to say, since the shortcuts are off while it's open.
+	tellBackgroundReady()
+	{
+		if (this.props.isPopup && this.ready && this.port) {
+			try {
+				this.port.postMessage("popupReady");
+			} catch (error) {
+					// the worker has gone, and a new one will connect its own port
+			}
+		}
 	}
 
 
@@ -995,14 +1029,15 @@ export default class App extends React.Component {
 		delta,
 		mruKey)
 	{
-		const index = this.state.selected + delta;
-
-		return this.setSelectedIndex(index, mruKey);
+			// go by the state when the change is applied, not now, so that two
+			// presses that arrive together move the selection twice
+		return this.setSelectedIndex((selected) => selected + delta, mruKey);
 	}
 
 
+		// newIndex can be a function that's passed the current index
 	setSelectedIndex = (
-		index,
+		newIndex,
 		mruKey) =>
 	{
 			// return the new selected state in a promise, so the caller can
@@ -1010,7 +1045,9 @@ export default class App extends React.Component {
 		return new Promise(resolve => {
 				// get the current state before calculating the index so we have
 				// the latest items count
-			this.setState(({matchingItems: {length}}) => {
+			this.setState(({selected, matchingItems: {length}}) => {
+				let index = typeof newIndex === "function" ? newIndex(selected) : newIndex;
+
 				if (mruKey) {
 						// let the selected value go to -1 when using the MRU key to
 						// navigate up, and don't wrap at the end of the list

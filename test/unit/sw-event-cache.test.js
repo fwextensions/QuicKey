@@ -19,7 +19,6 @@ const CachedEventNames = [
 	"commands.onCommand",
 	"runtime.onConnect",
 	"runtime.onInstalled",
-	"runtime.onMessage",
 	"runtime.onStartup",
 	"runtime.onUpdateAvailable",
 	"tabs.onActivated",

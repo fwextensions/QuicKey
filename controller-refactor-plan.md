@@ -27,10 +27,10 @@ and 6e, which are bug fixes, and 5, 6b and 6c, which say what they change.
 | 6b | Menu-state module | done, checked in Chrome |
 | 6c | One age policy for events | done, checked in Chrome, except for shortcuts pressed while Chrome is starting |
 | 6d | One function that decides what each shortcut does | done, checked in Chrome |
-| 6e | Hold presses until the popup page is ready | not started |
-| 7 | Cleanup | not started |
+| 6e | Hold presses until the popup page is ready | done, not yet checked in Chrome |
+| 7 | Cleanup | done, not yet checked in Chrome |
 
-Next is step 6e. Repeat "Checks in Chrome" below after each step.
+All the steps are done. Repeat "Checks in Chrome" below after each step.
 
 An earlier attempt at steps 1 to 4 is on `claude/optimistic-davinci-yit9ru`,
 based on c099c0a. `dev` never took it, and has since moved 58 commits. Merging
@@ -301,9 +301,10 @@ way. The difference is what happens to the request while the worker starts.
   The connect that wakes the worker carries no data. Once `background.js`
   loads, its own `connect()` opens a port back, the queued calls go over it,
   and the reply returns on the same port.
-- A runtime message is itself the event that wakes the worker. `sw.js` caches
-  and replays it, but its reply channel has closed by then, because the
-  placeholder listener didn't return `true`. The caller gets no result.
+- A runtime message is itself the event that wakes the worker. `sw.js` cached
+  and replayed it, but its reply channel had closed by then, because the
+  placeholder listener didn't return `true`. The caller got no result. Step 7
+  removed that placeholder, since nothing sends runtime messages now.
 
 `ipc` calls go from a page to the worker. A connect still reaches every other
 context, so since step 4a the port's name says which side opened it. A page
@@ -314,7 +315,7 @@ per page, so one page could take another's answer. That's harmless for
 `tabCount` and `colorScheme`, whose results nothing reads, but only one page at a
 time can have a `controller` or `popup-window` channel.
 
-The reply gap could be fixed in `sw.js` instead, by having the
+The reply gap could be fixed in `sw.js` instead, by having a
 `runtime.onMessage` placeholder return `true` and keep the original
 `sendResponse` for the replay. Runtime messages could then replace `ipc`. The
 decision in October was to stay with `ipc` for now.
@@ -596,19 +597,31 @@ state, 30,720 cases in all.
 
 #### 6e: hold presses until the popup page is ready
 
-A press that arrives before the popup's page has added its message listener is lost,
-and one that arrives before the page's port connects closes the popup. Both are from
-reading the code, and haven't been reproduced in Chrome. 2e4cbe2 only covers presses
-that arrive after the listener is added. Hold them until the page says it's ready.
+A press that arrived before the popup's page had added its message listener was
+lost, and one that arrived before the page's port connected closed the popup. Both
+are from reading the code, and haven't been reproduced in Chrome. 2e4cbe2 only
+covered presses that arrive after the listener is added. A press that arrived after
+that but before the tabs had loaded was lost too, since loading them resets the
+selection.
 
-`background-popup-link.test.js` expects the popup to close when no port is
-connected, so that test has to change.
+The page now posts `popupReady` on its port once its first list of tabs has loaded.
+Until then, `popupLink` in `background.js` holds `modifySelected` and
+`showWindow`, which are the messages that shortcuts send, and says they were
+delivered.
+
+- Held messages are dropped after 5 s, or when the popup is hidden or closed.
+- A popup whose page hasn't connected 10 s after its window was created is still
+  closed by the next press.
+- `getShortcutAction()` treats a popup that's still opening as focused. Its tab may
+  not have a URL yet, which made it look like some other tab had the focus.
+- A page says it's ready again when a restarted worker connects a new port to it.
 
 ### Step 7: cleanup
 
-Nothing sends runtime messages after step 4, so `sw.js` no longer needs to
-cache `runtime.onMessage`. Removing it touches the event lists in three
-`sw` test files.
+Nothing sends runtime messages after step 4, so `sw.js` no longer caches
+`runtime.onMessage`. It's also gone from the event lists in
+`sw-event-cache.test.js` and `sw-load-failure.test.js`. `sw-closed-port.test.js`
+didn't need a change, since it only uses the ports' own `onMessage`.
 
 
 ## Risks and open questions

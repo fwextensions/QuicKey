@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { resetContexts, createContext } from "../support/context";
 import popupWindow from "@/background/popup-window";
 
@@ -88,6 +88,9 @@ function connectPort(
 	const disconnectListeners = [];
 	const port = {
 		name,
+			// what the popup's page posts once its tabs have loaded
+		sayReady: () => messageListeners.forEach((fn) => fn("popupReady", port)),
+		disconnect: () => disconnectListeners.forEach((fn) => fn(port)),
 		postMessage: vi.fn(),
 		onMessage: { addListener: (fn) => messageListeners.push(fn) },
 		onDisconnect: { addListener: (fn) => disconnectListeners.push(fn) },
@@ -104,6 +107,30 @@ function connectPort(
 	return port;
 }
 
+function connectReadyPopup()
+{
+	const port = connectPort("popup");
+
+	port.sayReady();
+
+	return port;
+}
+
+	// call what background.js added for one of popupWindow's events
+function emitPopupEvent(
+	type)
+{
+	popupWindow.on.mock.calls
+		.filter(([types]) => [types].flat().includes(type))
+		.forEach(([, callback]) => callback());
+}
+
+async function pressOpenPopup()
+{
+	chrome.commands.onCommand.dispatch(OpenPopupCommand);
+	await flush();
+}
+
 
 beforeEach(async () => {
 	vi.clearAllMocks();
@@ -117,7 +144,7 @@ beforeEach(async () => {
 
 describe("the controller's messages to the popup", () => {
 	it("go over the popup's port, naming the method to call", async () => {
-		const port = connectPort("popup");
+		const port = connectReadyPopup();
 
 		chrome.commands.onCommand.dispatch(OpenPopupCommand);
 		await flush();
@@ -140,7 +167,7 @@ describe("the controller's messages to the popup", () => {
 	});
 
 	it("go to the newer menu when an older one's port closes late", async () => {
-		const popupPort = connectPort("popup");
+		const popupPort = connectReadyPopup();
 		const oldMenuPort = connectPort("menu");
 		const newMenuPort = connectPort("menu");
 
@@ -162,7 +189,7 @@ describe("the controller's messages to the popup", () => {
 	});
 
 	it("close the popup window when its port can't deliver them", async () => {
-		const port = connectPort("popup");
+		const port = connectReadyPopup();
 
 		port.postMessage.mockImplementation(() => {
 			throw new Error("Attempting to use a disconnected port object");
@@ -174,11 +201,154 @@ describe("the controller's messages to the popup", () => {
 		expect(popupWindow.close).toHaveBeenCalledExactlyOnceWith("modify-selected-failed");
 	});
 
-	it("close the popup window when no port is connected", async () => {
+	it("close the popup window when no port is connected, and it isn't still opening", async () => {
 		vi.spyOn(console, "error").mockImplementation(() => {});
 		chrome.commands.onCommand.dispatch(OpenPopupCommand);
 		await flush();
 
 		expect(popupWindow.close).toHaveBeenCalledExactlyOnceWith("modify-selected-failed");
+	});
+});
+
+
+	// the popup's page can't act on a shortcut until its tabs have loaded, and has
+	// no port at all for a moment after its window is created
+describe("a shortcut pressed before the popup's page is ready", () => {
+	const MoveDown = { message: "modifySelected", direction: 1 };
+
+	beforeEach(() => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+	});
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+		popupWindow.isVisible = false;
+	});
+
+	it("is held until it is, and then sent once", async () => {
+		const port = connectPort("popup");
+
+		await pressOpenPopup();
+		await pressOpenPopup();
+		expect(port.postMessage).not.toHaveBeenCalled();
+
+		port.sayReady();
+		expect(port.postMessage.mock.calls).toEqual([[MoveDown], [MoveDown]]);
+
+		port.sayReady();
+		expect(port.postMessage).toHaveBeenCalledTimes(2);
+
+		await pressOpenPopup();
+		expect(port.postMessage).toHaveBeenCalledTimes(3);
+		expect(popupWindow.close).not.toHaveBeenCalled();
+	});
+
+	it("doesn't close a window whose page hasn't connected yet", async () => {
+		emitPopupEvent("create");
+		await pressOpenPopup();
+		expect(popupWindow.close).not.toHaveBeenCalled();
+
+		const port = connectPort("popup");
+
+		expect(port.postMessage).not.toHaveBeenCalled();
+		port.sayReady();
+		expect(port.postMessage).toHaveBeenCalledExactlyOnceWith(MoveDown);
+	});
+
+	it("moves the selection even if the new window's tab has no URL yet", async () => {
+		popupWindow.isVisible = true;
+		emitPopupEvent("create");
+		vi.spyOn(chrome.tabs, "query").mockResolvedValue([{ id: 9, url: "", windowId: 2, active: true }]);
+		await pressOpenPopup();
+
+		const port = connectPort("popup");
+
+		port.sayReady();
+		expect(port.postMessage).toHaveBeenCalledExactlyOnceWith(MoveDown);
+	});
+
+	it("closes a window whose page still hasn't connected after 10 s", async () => {
+		const now = Date.now();
+
+		emitPopupEvent("create");
+		vi.spyOn(Date, "now").mockReturnValue(now + 10100);
+		await pressOpenPopup();
+
+		expect(popupWindow.close).toHaveBeenCalledExactlyOnceWith("modify-selected-failed");
+	});
+
+	it("is dropped if the page takes over 5 s", async () => {
+		const port = connectPort("popup");
+		const now = Date.now();
+
+		await pressOpenPopup();
+		vi.spyOn(Date, "now").mockReturnValue(now + 5100);
+		port.sayReady();
+
+		expect(port.postMessage).not.toHaveBeenCalled();
+	});
+
+	it("is dropped when the popup closes", async () => {
+		const port = connectPort("popup");
+
+		await pressOpenPopup();
+		emitPopupEvent("close");
+		port.sayReady();
+
+		expect(port.postMessage).not.toHaveBeenCalled();
+	});
+
+	it("is dropped if the popup was hidden in the meantime, so it can't bring it back", async () => {
+		const port = connectPort("popup");
+
+		popupWindow.isVisible = true;
+		await pressOpenPopup();
+		popupWindow.isVisible = false;
+		port.sayReady();
+
+		expect(port.postMessage).not.toHaveBeenCalled();
+	});
+
+	it("still shows the popup if it was pressed after the popup was hidden", async () => {
+		const port = connectPort("popup");
+
+			// the popup is behind the user's window, and hasn't loaded yet
+		vi.spyOn(chrome.tabs, "query").mockResolvedValue([Tabs[1]]);
+		await pressOpenPopup();
+		port.sayReady();
+
+		expect(port.postMessage).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({ message: "showWindow", activeTab: Tabs[1] }));
+	});
+
+	it("isn't sent to the next popup if this one's page goes away", async () => {
+		const oldPort = connectPort("popup");
+
+		await pressOpenPopup();
+		oldPort.disconnect();
+
+		const newPort = connectPort("popup");
+
+		newPort.sayReady();
+		expect(newPort.postMessage).not.toHaveBeenCalled();
+	});
+
+	it("is held again when a new page connects", async () => {
+		connectReadyPopup();
+
+		const port = connectPort("popup");
+
+		await pressOpenPopup();
+		expect(port.postMessage).not.toHaveBeenCalled();
+	});
+
+		// news that isn't from a shortcut goes straight to the page, as before
+	it("doesn't hold up a tab being activated", async () => {
+		const port = connectPort("popup");
+
+		chrome.tabs.onActivated.dispatch({ tabId: 1, windowId: 1 });
+		await flush();
+
+		expect(port.postMessage).toHaveBeenCalledExactlyOnceWith({ message: "tabActivated" });
 	});
 });

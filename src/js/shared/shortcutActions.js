@@ -33,7 +33,7 @@ export const Action = {
 
 function getOpenAction(
 	focusSearch,
-	{ popupExists, popupFocused, menuConnected })
+	{ popupExists, popupFocused, popupOpening, menuConnected })
 {
 	if (!popupExists) {
 		return { type: Action.CreatePopup, focusSearch };
@@ -48,12 +48,12 @@ function getOpenAction(
 		return { type: Action.MoveSelection, direction: 1 };
 	}
 
-	if (!popupFocused) {
+	if (!popupFocused && !popupOpening) {
 		return { type: Action.ShowPopup, focusSearch };
 	}
 
-		// the popup is open and focused, so use the shortcut to move the
-		// selection DOWN
+		// the popup is open and focused, or is about to be, so use the shortcut
+		// to move the selection DOWN
 	return { type: Action.MoveSelection, direction: 1, closeIfUndelivered: true };
 }
 
@@ -100,6 +100,9 @@ function getNavigateAction(
 	// the state for opening the popup:
 	//   popupExists - whether there's a popup window, even a hidden one
 	//   popupFocused - whether it has the focus.  only matters if it exists.
+	//   popupOpening - whether it's showing, but its page is still loading.  it
+	//     can look like it doesn't have the focus then, since a new tab doesn't
+	//     have a URL at first.
 	//   menuConnected - whether messages will go to the menu
 	//
 	// and for the previous and next tab shortcuts:

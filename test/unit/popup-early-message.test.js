@@ -38,7 +38,8 @@ afterEach(() => {
 });
 
 
-function createApp()
+function createApp(
+	props = {})
 {
 	const app = new App({
 		platform: "win",
@@ -48,6 +49,7 @@ function createApp()
 		initialQuery: "",
 		initialShortcuts: [],
 		tracker: { event: vi.fn(), set: vi.fn(), exception: vi.fn(), timing: vi.fn() },
+		...props
 	});
 
 		// the component is never mounted, so keep setState() from warning,
@@ -78,4 +80,88 @@ describe("popup message before settings load", () => {
 		expect(app.mruModifier).toBe("Control");
 		expect(app.modifySelected).toHaveBeenCalledExactlyOnceWith(1, true);
 	});
+});
+
+
+	// the background holds the shortcuts pressed while the page is loading until
+	// it hears this
+describe("telling the background that the popup is ready", () => {
+	function createLoadingApp(
+		props)
+	{
+		const app = createApp(props);
+		const load = Promise.withResolvers();
+
+		app.port = { postMessage: vi.fn() };
+		app.settings = { shortcuts: { mruSelect: "W" } };
+		app.loadTabs = () => load.promise;
+		app.popupApi.modifySelected = vi.fn(() => Promise.resolve());
+
+		return { app, load };
+	}
+
+	it("waits for the tabs, since loading them resets the selection", async () => {
+		const { app, load } = createLoadingApp();
+		const loaded = app.loadFirstTabs();
+
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(app.port.postMessage).not.toHaveBeenCalled();
+
+		load.resolve([]);
+		await loaded;
+		expect(app.port.postMessage).toHaveBeenCalledExactlyOnceWith("popupReady");
+	});
+
+	it("waits for the first move when it's opened to navigate recents", async () => {
+		const { app, load } = createLoadingApp({ navigatingRecents: true });
+		const move = Promise.withResolvers();
+
+		app.popupApi.modifySelected.mockReturnValue(move.promise);
+
+		const loaded = app.loadFirstTabs();
+
+		load.resolve([]);
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(app.popupApi.modifySelected).toHaveBeenCalledOnce();
+		expect(app.port.postMessage).not.toHaveBeenCalled();
+
+		move.resolve();
+		await loaded;
+		expect(app.port.postMessage).toHaveBeenCalledOnce();
+	});
+
+	it("happens even if the tabs couldn't be loaded", async () => {
+		const { app, load } = createLoadingApp();
+		const loaded = app.loadFirstTabs();
+
+		load.reject(new Error("no tabs"));
+		await expect(loaded).rejects.toThrow("no tabs");
+		expect(app.port.postMessage).toHaveBeenCalledOnce();
+	});
+
+	it("isn't done by the menu", async () => {
+		const { app, load } = createLoadingApp({ isPopup: false });
+
+		load.resolve([]);
+		await app.loadFirstTabs();
+		expect(app.port.postMessage).not.toHaveBeenCalled();
+	});
+});
+
+
+it("two presses that arrive together move the selection twice", () => {
+	const app = createApp();
+	const updates = [];
+
+	delete app.modifySelected;
+	app.state = { ...app.state, selected: 0, matchingItems: [{}, {}, {}, {}] };
+	app.setState = (update) => updates.push(update);
+
+		// React can apply both changes in one render
+	app.modifySelected(1, true);
+	app.modifySelected(1, true);
+
+	const state = updates.reduce((result, update) => ({ ...result, ...update(result) }), app.state);
+
+	expect(state.selected).toBe(2);
 });

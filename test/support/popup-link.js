@@ -7,6 +7,7 @@ import { vi } from "vitest";
 	// the next one report that it couldn't be delivered.
 export function createPopupLinkFake({
 	popupConnected = false,
+	popupReady = true,
 	menuConnected = false } = {})
 {
 	const messages = [];
@@ -14,6 +15,7 @@ export function createPopupLinkFake({
 
 	return {
 		isPopupConnected: () => popupConnected,
+		isPopupReady: () => popupReady,
 		isMenuConnected: () => menuConnected,
 		notify: vi.fn(async (name, payload) => {
 			const delivered = !failNext;

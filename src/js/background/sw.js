@@ -52,7 +52,7 @@ const MaxCachedEventAge = 2000;
 	// still right to apply late, and wrong to lose: a tab opened while the
 	// worker spent 8s waiting on the storage lock had its onCreated and
 	// onActivated dropped as stale, so it never made it into the recents.
-const ExpiringEventNames = new Set(["commands.onCommand", "runtime.onConnect", "runtime.onMessage"]);
+const ExpiringEventNames = new Set(["commands.onCommand", "runtime.onConnect"]);
 
 	// background.js can sit in a top-level await for minutes when the storage
 	// lock is held, so cap the bookkeeping events by count instead, keeping the
@@ -274,7 +274,6 @@ const dispatchCachedEvents = cacheEvents([
 	"commands.onCommand",
 	"runtime.onConnect",
 	"runtime.onInstalled",
-	"runtime.onMessage",
 	"runtime.onStartup",
 	"runtime.onUpdateAvailable",
 	"tabs.onActivated",

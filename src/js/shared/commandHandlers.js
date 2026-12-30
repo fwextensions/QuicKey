@@ -207,6 +207,7 @@ async function openPopupWindow(
 	const action = getShortcutAction(command, {
 		popupExists: isOpen,
 		popupFocused: isPopupWindow(currentActiveTab),
+		popupOpening: popupWindow.isVisible && !popupLink.isPopupReady(),
 		menuConnected: popupLink.isMenuConnected(),
 	});
 	const { focusSearch, direction } = action;

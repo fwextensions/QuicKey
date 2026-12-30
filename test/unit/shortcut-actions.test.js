@@ -16,6 +16,7 @@ const {
 const NothingOpen = {
 	popupExists: false,
 	popupFocused: false,
+	popupOpening: false,
 	popupConnected: false,
 	popupVisible: false,
 	menuConnected: false,
@@ -54,6 +55,9 @@ describe.each([
 			{ type: Action.ShowPopup, focusSearch }],
 		["moves the popup's selection down if it has the focus",
 			{ popupExists: true, popupFocused: true },
+			{ type: Action.MoveSelection, direction: 1, closeIfUndelivered: true }],
+		["moves the popup's selection down if it's still opening",
+			{ popupExists: true, popupOpening: true },
 			{ type: Action.MoveSelection, direction: 1, closeIfUndelivered: true }],
 		["moves the menu's selection down rather than show a popup behind it",
 			{ popupExists: true, menuConnected: true },

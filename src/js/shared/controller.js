@@ -61,10 +61,13 @@ function applyHandoff({
 	// inherits the lock and its controller takes over.
 	//
 	// popupLink is how the controller reaches the popup or toolbar menu:
-	//   isPopupConnected() - whether the popup window's page is open
+	//   isPopupConnected() - whether the popup window's page is open, or is
+	//     about to be, because its window was just created
+	//   isPopupReady() - whether that page has loaded and can act on messages
 	//   isMenuConnected() - whether the toolbar menu is open
 	//   notify(name, payload) - send a message to the menu, if it's open, or
-	//     else the popup.  returns a promise for whether it was delivered.
+	//     else the popup.  returns a promise for whether it was delivered, or
+	//     will be, when it's from a shortcut and the popup isn't ready yet.
 	//
 	// getHandoff is only passed by the popup page.  it's called when the page
 	// takes control, and returns what the page knows that the worker had been

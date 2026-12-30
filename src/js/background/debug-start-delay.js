@@ -15,8 +15,8 @@ import log from "@/background/persistent-log";
 	// arrive in the meantime, and replays them once background.js says it has
 	// loaded.
 	//
-	// commands, port connections and messages more than 2 s old are dropped at
-	// that replay rather than run late (MaxCachedEventAge in sw.js), so keep
+	// commands and port connections more than 2 s old are dropped at that
+	// replay rather than run late (MaxCachedEventAge in sw.js), so keep
 	// the delay under that, unless the dropping is what's being tested.
 	//
 	// MODE is a constant in a production build, so none of this is included.

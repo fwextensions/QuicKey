@@ -63,8 +63,56 @@ function getMenuShortcut()
 }
 
 
+	// the messages that a shortcut sends to the popup, which are held if its page
+	// isn't ready for them.  the rest are only news, like a tab being activated,
+	// which a page that's still loading will find out for itself.
+const HeldMessages = new Set(["modifySelected", "showWindow"]);
+	// held messages older than this are dropped, like the age limit on commands,
+	// so that the selection doesn't move long after the key was pressed
+const MaxHeldMessageAge = 5000;
+	// how long a new popup window's page has to connect its port.  after that,
+	// assume something's wrong with it, and let the next press of the shortcut
+	// close it.
+const MaxPopupConnectTime = 10 * 1000;
+
 	// the port the popup window's page connected, while it's open
 let popupPort = null;
+	// whether that page has loaded its tabs, and can act on a shortcut
+let popupReady = false;
+	// when the popup window was created, until its page connects
+let popupCreateTime = 0;
+let heldMessages = [];
+
+function isPopupConnecting()
+{
+	return !popupPort && Date.now() - popupCreateTime < MaxPopupConnectTime;
+}
+
+function handlePopupReady()
+{
+	const cutoff = Date.now() - MaxHeldMessageAge;
+		// a press that was made while the popup was showing mustn't bring it back
+		// after the user has dismissed it.  check whether it's showing instead of
+		// waiting for its hide event, which isn't sent when it hides in a tab.
+	const messages = heldMessages.filter(({ time, wasVisible }) =>
+		time > cutoff && (popupWindow.isVisible || !wasVisible));
+
+	popupReady = true;
+	heldMessages = [];
+
+	if (messages.length) {
+		log("popup ready, sending held messages:", messages.map(({ data }) => data.message));
+		messages.forEach(({ data }) => popupPort.postMessage(data));
+	}
+}
+
+popupWindow.on("create", () => popupCreateTime = Date.now());
+popupWindow.on("close", () => {
+		// a press that was meant for this popup mustn't go to the next one
+	heldMessages = [];
+	popupCreateTime = 0;
+});
+
 	// handleStartup() reads the reason synchronously to decide whether this
 	// is a cold start, and waits on the promise for the rest of the details
 let installReason = null;
@@ -79,16 +127,42 @@ let installedPromise = new Promise(resolve => {
 	// how the controller reaches the popup window or the toolbar menu, through
 	// the ports their pages connect when they load
 const popupLink = {
-	isPopupConnected: () => Boolean(popupPort),
+	isPopupConnected: () => Boolean(popupPort) || isPopupConnecting(),
+	isPopupReady: () => popupReady,
 	isMenuConnected: () => Boolean(menuState.port),
 
 	async notify(
 		message,
 		payload = {})
 	{
+		const data = { message, ...payload };
+
+		if (!menuState.port) {
+			if (message == "stopNavigatingRecents") {
+					// a held press would start the navigating again
+				heldMessages = [];
+			}
+
+			if (!popupReady && HeldMessages.has(message) && popupLink.isPopupConnected()) {
+				log("popup not ready, holding:", message);
+				heldMessages.push({
+					data,
+					time: Date.now(),
+					wasVisible: popupWindow.isVisible,
+				});
+
+				return true;
+			}
+
+			if (isPopupConnecting()) {
+					// there's nothing to send the other messages to yet
+				return false;
+			}
+		}
+
 		try {
 				// default to sending the message to the menu if it's open
-			(menuState.port || popupPort).postMessage({ message, ...payload });
+			(menuState.port || popupPort).postMessage(data);
 
 			if (chrome.runtime.lastError) {
 DEBUG && console.log("==== popupLink.notify() after postMessage", chrome.runtime.lastError);
@@ -208,6 +282,8 @@ DEBUG && console.log("== onConnect", port.name, state.startingUp);
 
 	if (port.name == "popup") {
 		popupPort = port;
+		popupReady = false;
+		popupCreateTime = 0;
 	}
 
 // TODO: this only needs to be done for the menu case
@@ -218,6 +294,10 @@ DEBUG && console.log("== onConnect", port.name, state.startingUp);
 			// double-press.js listens for the same messages, to tell a pick
 			// or esc from a second press of the shortcut.
 		const name = message?.message ?? message;
+
+		if (name == "popupReady" && port === popupPort) {
+			handlePopupReady();
+		}
 
 		if (port.name == "menu" && name == "pickedItem" && typeof message?.tabID == "number") {
 				// the menu can't see whether its pick worked, since its page
@@ -234,6 +314,8 @@ DEBUG && console.log("== onConnect", port.name, state.startingUp);
 
 		if (port.name == "popup") {
 			popupPort = null;
+			popupReady = false;
+			heldMessages = [];
 // TODO: remove popupWindow.isOpen?
 //			if (popupWindow.isOpen) {
 				popupWindow.close("popup-port-disconnected");
