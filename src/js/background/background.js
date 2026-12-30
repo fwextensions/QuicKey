@@ -13,7 +13,7 @@ import { isPopupWindow } from "@/background/popup-utils";
 import handleStartup from "@/background/startup";
 import checkMenuPick from "@/background/check-menu-pick";
 import { openPendingWelcomePage } from "@/background/welcome-page";
-import watchForDoublePress from "@/background/double-press";
+import watchForDoublePress, { checkClosedPort } from "@/background/double-press";
 import getChromeShortcuts from "@/background/get-chrome-shortcuts";
 import { CommandIDs } from "@/background/constants";
 import log from "@/background/persistent-log";
@@ -259,16 +259,66 @@ DEBUG && console.log("== onConnect", port.name, state.startingUp);
 	if (!isStandIn) {
 		watchForDoublePress(
 			port,
-			({ pressTime, lifetime }) => {
-				log("double-press of the", port.name, "shortcut:", pressTime !== undefined
-					? `key down ${pressTime} ms after the page started`
-					: `closed after ${lifetime} ms`);
+			(press) => {
+				logDoublePress(port.name, press);
 				controller.toggleRecentTabs();
 			},
 			port.name == "menu" ? getMenuShortcut : undefined
 		);
 	}
 });
+
+
+function logDoublePress(
+	name,
+	{ pressTime, lifetime })
+{
+	log("double-press of the", name, "shortcut:", pressTime !== undefined
+		? `key down ${pressTime} ms after the page started`
+		: `closed after ${lifetime} ms`);
+}
+
+
+	// the last menu that opened and closed while the worker was starting
+let lastClosedMenu = null;
+
+	// sw.js calls this for a port that opened and closed while the worker was
+	// still starting, since it can't be replayed to the onConnect listener
+	// above.  a double-press of the menu's shortcut that started a slow worker
+	// did nothing without this.  the popup window's page isn't checked, since
+	// it takes a running worker to open it.
+function handleClosedPort(
+	{ name, ...session })
+{
+	if (name != "menu") {
+		return;
+	}
+
+	lastClosedMenu = session;
+	checkClosedPort(
+		session,
+		async (press) => {
+			logDoublePress(name, press);
+
+				// the user may have opened the menu again when nothing happened,
+				// so only the last one counts.  if it's still open, switching
+				// tabs would close it, which could look like another
+				// double-press and toggle straight back.  if it has closed too,
+				// toggling for both would flash the previous tab and return to
+				// this one, or undo a pick made in the second menu.  sw.js
+				// replays everything in one go, so by the time this await is
+				// done, lastClosedMenu really is the last one.
+			if (await menuState.isOpen() || session !== lastClosedMenu) {
+				log("double-press ignored, the menu was opened again after it");
+
+				return;
+			}
+
+			controller.toggleRecentTabs(false, session.closeTime);
+		},
+		getMenuShortcut
+	);
+}
 
 
 chrome.runtime.onUpdateAvailable.addListener(details => {
@@ -321,4 +371,4 @@ handleStartup({
 	// every listener is registered now, so tell sw.js to stop caching events
 	// and replay the ones that arrived while the top-level awaits in the
 	// modules above were pending
-globalThis.backgroundLoaded?.();
+globalThis.backgroundLoaded?.({ onClosedPort: handleClosedPort });

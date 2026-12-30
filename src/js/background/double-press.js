@@ -68,9 +68,9 @@ export function isShortcutKey(
 }
 
 
-	// call onDoublePress if the page behind port was closed by a second press
-	// of the shortcut that opened it.  call this from an onConnect handler,
-	// since the port's lifetime is counted from the call.
+	// decide whether a port was closed by a second press of the shortcut that
+	// opened its page.  returns functions to call with each message the page
+	// posts, and with the time the port closed.  openTime is when it connected.
 	//
 	// getShortcut is passed for the menu.  it returns a promise of the menu's
 	// shortcut, and it's called now, so the answer is ready by the time the
@@ -93,23 +93,20 @@ export function isShortcutKey(
 	//
 	// onDoublePress is passed how it was decided, for logging: { pressTime }
 	// in ms from the page starting, or { lifetime } in ms.
-export default function watchForDoublePress(
-	port,
+function createPressTracker(
+	openTime,
 	onDoublePress,
 	getShortcut)
 {
-		// if sw.js is replaying a connect that arrived while the worker was
-		// still starting, use when it arrived.  the time of the replay would
-		// make a menu that had been open through a slow start look like it had
-		// only just opened, and closing it would be taken for a double-press.
-	const connectTime = getEventTime();
 	const shortcutPromise = getShortcut
 		? Promise.resolve().then(getShortcut).catch(() => null)
 		: null;
 	const keys = [];
 	let closedOnPurpose = false;
 
-	port.onMessage.addListener((message) => {
+	function addMessage(
+		message)
+	{
 			// the page says when it's closing because of something the user
 			// did in it, either pressing esc or picking an item.  without
 			// that, picking a tab within MaxPopupLifetime of opening the menu
@@ -125,14 +122,16 @@ export default function watchForDoublePress(
 		} else if (name == "menuKey") {
 			keys.push(message);
 		}
-	});
+	}
 
-	port.onDisconnect.addListener(() => {
+	function close(
+		closeTime)
+	{
 		if (closedOnPurpose) {
 			return;
 		}
 
-		const lifetime = Date.now() - connectTime;
+		const lifetime = closeTime - openTime;
 		const checkLifetime = () => {
 			if (lifetime < MaxPopupLifetime) {
 				onDoublePress({ lifetime });
@@ -154,5 +153,42 @@ export default function watchForDoublePress(
 				onDoublePress({ pressTime: press.time });
 			}
 		});
-	});
+	}
+
+	return { addMessage, close };
+}
+
+
+	// call onDoublePress if the page behind port is closed by a second press of
+	// the shortcut that opened it.  call this from an onConnect handler, since
+	// the port's lifetime is counted from the call.
+export default function watchForDoublePress(
+	port,
+	onDoublePress,
+	getShortcut)
+{
+		// if sw.js is replaying a connect that arrived while the worker was
+		// still starting, use when it arrived.  the time of the replay would
+		// make a menu that had been open through a slow start look like it had
+		// only just opened, and closing it would be taken for a double-press.
+	const { addMessage, close } = createPressTracker(getEventTime(), onDoublePress, getShortcut);
+
+	port.onMessage.addListener((message) => addMessage(message));
+	port.onDisconnect.addListener(() => close(Date.now()));
+}
+
+
+	// the same, for a port that had already closed by the time the worker had
+	// loaded.  a closed port throws when it's touched, so this goes by what
+	// sw.js recorded about it: when it opened and closed, and what the page
+	// posted in between.
+export function checkClosedPort(
+	{ openTime, closeTime, messages },
+	onDoublePress,
+	getShortcut)
+{
+	const { addMessage, close } = createPressTracker(openTime, onDoublePress, getShortcut);
+
+	messages.forEach((message) => addMessage(message));
+	close(closeTime);
 }

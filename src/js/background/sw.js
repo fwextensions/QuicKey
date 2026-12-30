@@ -81,7 +81,12 @@ const DetachedEventNames = new Set(["commands.onCommand"]);
 	//   - and background.js has stored the port as the open menu, with nothing
 	//     to ever clear it, so the shortcuts that step through the recents are
 	//     sent to a dead port until the menu is next opened and closed.
-const closedPorts = new WeakSet();
+	//
+	// background.js is told what happened on the port instead, through the
+	// onClosedPort() it passes to backgroundLoaded(), since a second press of
+	// the menu's shortcut still has to toggle the tabs.  the value for each
+	// port is when it closed.
+const closedPorts = new WeakMap();
 
 	// what each cached port has posted so far.  a page posts as soon as it has
 	// connected, and Chrome doesn't hold a message for a listener that's added
@@ -107,7 +112,7 @@ function watchPort(
 			}
 		};
 
-		port.onDisconnect.addListener(() => closedPorts.add(port));
+		port.onDisconnect.addListener(() => closedPorts.set(port, Date.now()));
 		port.onMessage.addListener(keep);
 		cachedPortMessages.set(port, { messages, keep });
 	} catch (error) {
@@ -167,7 +172,8 @@ function cacheEvents(
 	});
 
 	return function dispatchCachedEvents(
-		loaded)
+		loaded,
+		{ onClosedPort } = {})
 	{
 		const events = cache;
 
@@ -185,9 +191,9 @@ function cacheEvents(
 			// causing the shortcuts, tab events and onStartup to all go dead.
 		cache = null;
 
-			// only the ports replayed below still need their messages.  the
-			// rest are closed, were dropped from the cache as too old, or
-			// have nothing to be replayed to.
+			// only the ports still in the cache need their messages.  the rest
+			// were dropped from it as too old, or have nothing to be replayed
+			// to.
 		const replayedPorts = new Set(!loaded ? [] : events
 			.filter(([eventName]) => eventName === "runtime.onConnect")
 			.map(([, [port]]) => port));
@@ -227,6 +233,19 @@ function cacheEvents(
 
 			if (eventName === "runtime.onConnect" && closedPorts.has(eventArgs[0])) {
 				log("sw dropping closed port:", eventArgs[0].name, "opened", Date.now() - time, "ms ago");
+
+				try {
+					onClosedPort?.({
+						name: eventArgs[0].name,
+						openTime: time,
+						closeTime: closedPorts.get(eventArgs[0]),
+						messages: portMessages,
+					});
+				} catch (error) {
+						// the rest of the events still have to be replayed
+					console.error(error);
+				}
+
 				continue;
 			}
 
@@ -280,7 +299,10 @@ const dispatchCachedEvents = cacheEvents([
 	// lock, which the popup can hold for many minutes when Chrome is
 	// struggling, and every event that arrived in the meantime was both
 	// handled live and then replayed a second time once it finished.
-globalThis.backgroundLoaded = () => dispatchCachedEvents(true);
+	//
+	// handlers can have an onClosedPort(), which is called in place of the
+	// onConnect listeners for a port that has already closed.
+globalThis.backgroundLoaded = (handlers) => dispatchCachedEvents(true, handlers);
 
 	// a storage write has to start the worker, since that's how a setting
 	// changed on the options page reaches the toolbar badge when nothing else
