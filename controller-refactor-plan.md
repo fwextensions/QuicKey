@@ -27,8 +27,8 @@ and 6e, which are bug fixes, and 5, 6b and 6c, which say what they change.
 | 6b | Menu-state module | done, checked in Chrome |
 | 6c | One age policy for events | done, checked in Chrome, except for shortcuts pressed while Chrome is starting |
 | 6d | One function that decides what each shortcut does | done, checked in Chrome |
-| 6e | Hold presses until the popup page is ready | done, not yet checked in Chrome |
-| 7 | Cleanup | done, not yet checked in Chrome |
+| 6e | Hold presses until the popup page is ready | done, checked in Chrome |
+| 7 | Cleanup | done, checked in Chrome |
 
 All the steps are done. Repeat "Checks in Chrome" below after each step.
 
