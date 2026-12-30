@@ -3,6 +3,7 @@ import { createCommandQueue } from "@/shared/commandQueue";
 import state from "@/shared/state";
 import control from "@/shared/control";
 import menuState from "@/shared/menuState";
+import getShortcutAction, { Action } from "@/shared/shortcutActions";
 import { getEventTime } from "@/shared/eventTime";
 import { addListener, removeListener } from "@/shared/controlledEvent";
 import popupWindow from "@/background/popup-window";
@@ -136,7 +137,7 @@ async function handleCommand(
 				// first one hadn't finished opening yet and tell the partially
 				// loaded popup to close and open a new one.  rinse and repeat.
 			openQueue.add(command,
-				(context) => openPopupWindow(context, command === FocusPopupCommand),
+				(context) => openPopupWindow(context, command),
 				{ receivedTime, tab });
 			break;
 
@@ -145,11 +146,7 @@ async function handleCommand(
 			recentsQueue.add(command, (context) => settingsLoaded.then(() => {
 				context.endPhase("settings");
 
-				return navigateRecents(
-					context,
-					command === PreviousTabCommand ? -1 : 1,
-					state.currentWindowLimitRecents
-				);
+				return navigateRecents(context, command);
 			}), { receivedTime, tab });
 			break;
 
@@ -178,7 +175,7 @@ async function getFocusedDevTools()
 	// context is what the command queue passes to each command
 async function openPopupWindow(
 	{ isStale, endPhase, tab: commandTab },
-	focusSearch = false)
+	command)
 {
 	const isOpen = await popupWindow.isOpen();
 
@@ -207,130 +204,135 @@ async function openPopupWindow(
 
 	endPhase("activeTab");
 
-	if (!isOpen) {
-			// create() needs the stored popup size, which waits on the storage
-			// lock the first time.  that can take seconds on a cold start, so
-			// read it here and check the command's age before opening a window
-			// the user may have given up on.
-		await popupWindow.seedSize();
-		endPhase("seed");
+	const action = getShortcutAction(command, {
+		popupExists: isOpen,
+		popupFocused: isPopupWindow(currentActiveTab),
+		menuConnected: popupLink.isMenuConnected(),
+	});
+	const { focusSearch, direction } = action;
 
-		if (isStale()) {
-			return;
+	switch (action.type) {
+		case Action.CreatePopup: {
+				// create() needs the stored popup size, which waits on the
+				// storage lock the first time.  that can take seconds on a cold
+				// start, so read it here and check the command's age before
+				// opening a window the user may have given up on.
+			await popupWindow.seedSize();
+			endPhase("seed");
+
+			if (isStale()) {
+				return;
+			}
+
+			state.activeTab = currentActiveTab;
+
+				// tell the new popup whether it's being opened to search or
+				// to navigate recents
+			const result = await popupWindow.create(
+				state.activeTab || await getFocusedDevTools(),
+				{ focusSearch, navigatingRecents: state.navigatingRecents },
+				state.navigatingRecents ? "right-center-screen" : "center-center"
+			);
+
+			endPhase("create");
+
+			return result;
 		}
 
-		state.activeTab = currentActiveTab;
+		case Action.ShowPopup:
+			state.activeTab = currentActiveTab;
 
-			// the popup window isn't open, so create a new one.  tell it whether
-			// to focus the search box or navigate recents.
-		const result = await popupWindow.create(
-			state.activeTab || await getFocusedDevTools(),
-			{ focusSearch, navigatingRecents: state.navigatingRecents },
-			state.navigatingRecents ? "right-center-screen" : "center-center"
-		);
+				// the popup window is open but not focused, so tell it to show
+				// itself centered on the current browser window, and whether to
+				// select the first item.  if there's no activeTab (such as when
+				// the shortcut is pressed and a devtools window is in the
+				// foreground), the popup will be centered on the devtools window,
+				// or on the screen if there isn't one.
+			return popupLink.notify("showWindow", {
+				focusSearch,
+				activeTab: state.activeTab,
+				targetWindow: state.activeTab ? undefined : await getFocusedDevTools()
+			});
 
-		endPhase("create");
+		case Action.MoveSelection: {
+			const delivered = await popupLink.notify("modifySelected", { direction });
 
-		return result;
-	}
-
-	if (popupLink.isMenuConnected()) {
-			// the menu is open, so route the shortcut to it as a selection
-			// change instead of showing the popup window.  popupLink.notify()
-			// prefers the menu, and the menu can't handle showWindow (it has
-			// no popupWindow connection), so sending it would just throw in
-			// the menu and nothing would appear.
-		return popupLink.notify("modifySelected", { direction: 1 });
-	}
-
-	if (!isPopupWindow(currentActiveTab)) {
-		state.activeTab = currentActiveTab;
-
-			// the popup window is open but not focused, so tell it to show
-			// itself centered on the current browser window, and whether to
-			// select the first item.  if there's no activeTab (such as when
-			// the shortcut is pressed and a devtools window is in the
-			// foreground), the popup will be centered on the devtools window,
-			// or on the screen if there isn't one.
-		return popupLink.notify("showWindow", {
-			focusSearch,
-			activeTab: state.activeTab,
-			targetWindow: state.activeTab ? undefined : await getFocusedDevTools()
-		});
-	}
-
-		// the popup is open and focused, so use the shortcut to move the
-		// selection DOWN
-	if (!(await popupLink.notify("modifySelected", { direction: 1 }))) {
-			// the message couldn't be delivered, so close the popup
-		return popupWindow.close("modify-selected-failed");
+			if (!delivered && action.closeIfUndelivered) {
+					// the popup's page is gone, so its window should go too
+				return popupWindow.close("modify-selected-failed");
+			}
+		}
 	}
 }
 
 async function navigateRecents(
 	context,
-	direction,
-	limitToCurrentWindow)
+	command)
 {
 	const { endPhase, tab: commandTab } = context;
 		// track whether the user is navigating farther back in the stack
 	const label = toolbarIcon.isNormal ? "single" : "repeated";
-	const action = direction == -1 ? "previous" : "next";
+	const { type, direction } = getShortcutAction(command, {
+		popupConnected: popupLink.isPopupConnected(),
+		popupVisible: popupWindow.isVisible,
+		menuConnected: popupLink.isMenuConnected(),
+		navigatingRecents: state.navigatingRecents,
+		navigateWithPopup: state.navigateRecentsWithPopup,
+		isIconNormal: toolbarIcon.isNormal,
+	});
 
-	if ((popupLink.isPopupConnected() && popupWindow.isVisible && !state.navigatingRecents)
-			|| popupLink.isMenuConnected()) {
-			// for recentTabs.navigate(), -1 is further back in the stack,
-			// but for the menu, 1 is moving the selection down, which is
-			// equivalent to going further back in the stack, so negate
-			// the value
-		popupLink.notify("modifySelected", {
-			direction: -direction
-		});
-	} else {
-		if (state.navigateRecentsWithPopup) {
-				// when navigating with recents, we want to ignore the "next"
-				// direction if the window isn't currently visible, since that
-				// would just mean navigating to the currently active tab
-			if (direction == -1 || popupWindow.isVisible) {
-				state.navigatingRecents = true;
+	switch (type) {
+		case Action.MoveSelection:
+			popupLink.notify("modifySelected", { direction });
 
-					// execute any pending tab activation event so the recents
-					// list is up-to-date before we start navigating.  we have to
-					// do this regardless of whether the popup is open or not.
-				await addTab.flush();
-				endPhase("flush");
+				// the user isn't navigating recents, so don't track it below
+			return;
 
-				if (!popupLink.isPopupConnected()) {
-						// since the popup isn't currently open, we rely on it
-						// to detect that it's being opened to navigate recents
-						// and then change the selection instead of sending it
-						// the modifySelected message below.  open it however
-						// late it is, since giving up partway would leave
-						// navigatingRecents set with no popup.
-					await openPopupWindow({ ...context, isStale: () => false });
-				} else {
-					popupLink.notify("modifySelected", {
-						direction: -direction,
-						navigatingRecents: true,
-							// so the popup can show itself on the screen
-							// the shortcut was pressed on
-						screenTab: commandTab
-					});
-				}
+		case Action.NavigateRecentsInPopup:
+			state.navigatingRecents = true;
+
+				// execute any pending tab activation event so the recents
+				// list is up-to-date before we start navigating.  we have to
+				// do this regardless of whether the popup is open or not.
+			await addTab.flush();
+			endPhase("flush");
+
+				// check this now, after the flush, since a popup that was still
+				// opening may have connected in the meantime
+			if (!popupLink.isPopupConnected()) {
+					// since the popup isn't currently open, we rely on it
+					// to detect that it's being opened to navigate recents
+					// and then change the selection instead of sending it
+					// the modifySelected message below.  open it however
+					// late it is, since giving up partway would leave
+					// navigatingRecents set with no popup.
+				await openPopupWindow({ ...context, isStale: () => false }, OpenPopupCommand);
+			} else {
+				popupLink.notify("modifySelected", {
+					direction,
+					navigatingRecents: true,
+						// so the popup can show itself on the screen
+						// the shortcut was pressed on
+					screenTab: commandTab
+				});
 			}
-		} else if (direction == -1 || !toolbarIcon.isNormal) {
-				// we only want to invert the icon and start navigating if
-				// the user is going backwards or is going forwards before
-				// the cooldown ends
+			break;
+
+		case Action.NavigateRecents: {
+				// read this before waiting for the icon, so that a setting
+				// changed in the meantime applies from the next press
+			const limitToCurrentWindow = state.currentWindowLimitRecents;
+
 			await toolbarIcon.invertFor(k.MinTabDwellTime);
 			await recentTabs.navigate(direction, limitToCurrentWindow);
 			endPhase("navigate");
+			break;
 		}
-
-			// this will record an event if the user hits alt-S when they're
-			// not currently navigating, but probably not worth worrying about
-		tracker.event("recents", action, label);
 	}
+
+		// this will record an event if the user hits alt-S when they're
+		// not currently navigating, but probably not worth worrying about
+	tracker.event("recents", command === PreviousTabCommand ? "previous" : "next", label);
 }
 
 function isAddableTab(
@@ -634,23 +636,4 @@ export default function init(
 			loadSettings();
 		}
 	};
-
-// TODO: get this to work so the startup case is handled
-//	function onCommandListener(
-//		command)
-//	{
-//		if (!startingUp) {
-//			handleCommand(command);
-//		} else {
-//				// as below in the onConnect handler, the user is interacting
-//				// with the extension before the last onActivated event happened,
-//				// so we're clearly not starting up anymore.  since the onActivated
-//				// handler didn't call updateAll(), we need to do that before
-//				// handling the command.  otherwise, the stored tab IDs are likely
-//				// to be out of sync with the reopened tabs and navigation will fail.
-//			startingUp = false;
-//			recentTabs.updateAll()
-//				.then(() => handleCommand(command));
-//		}
-//	}
 }

@@ -26,11 +26,11 @@ and 6e, which are bug fixes, and 5, 6b and 6c, which say what they change.
 | 6a | Command queue module | done, checked in Chrome |
 | 6b | Menu-state module | done, checked in Chrome |
 | 6c | One age policy for events | done, checked in Chrome, except for shortcuts pressed while Chrome is starting |
-| 6d | One function that decides what each shortcut does | not started |
+| 6d | One function that decides what each shortcut does | done, checked in Chrome |
 | 6e | Hold presses until the popup page is ready | not started |
 | 7 | Cleanup | not started |
 
-Next is step 6d. Repeat "Checks in Chrome" below after each step.
+Next is step 6e. Repeat "Checks in Chrome" below after each step.
 
 An earlier attempt at steps 1 to 4 is on `claude/optimistic-davinci-yit9ru`,
 based on c099c0a. `dev` never took it, and has since moved 58 commits. Merging
@@ -578,7 +578,21 @@ ported as it is. It remembers whether the popup is visible or hidden, which can 
 stale like the other copies of state that this plan removes. It would also move the
 selection where the shortcut now shows the popup again, when the popup is open but
 another window has the focus. And it predates the devtools and multi-monitor
-handling. So the function gets the state read at the time of the press, as now.
+handling. So the function gets the state read when the press is handled, as before.
+
+It's `getShortcutAction()` in `shared/shortcutActions.js`. `openPopupWindow()` and
+`navigateRecents()` in `commandHandlers.js` read the state, call it, and carry out
+the action it returns. Three things stay out of it:
+
+- The toggle, which always does the same thing.
+- Ignoring shortcuts while the menu is open, which `handleCommand()` does before
+  queuing any of them.
+- Whether the popup has connected when navigating in it. That's checked after the
+  pending tab has been added to the recents, since a popup that was still opening
+  can connect in the meantime.
+
+The old and new code did the same thing for each shortcut in every combination of
+state, 30,720 cases in all.
 
 #### 6e: hold presses until the popup page is ready
 
@@ -591,8 +605,6 @@ that arrive after the listener is added. Hold them until the page says it's read
 connected, so that test has to change.
 
 ### Step 7: cleanup
-
-Remove the commented-out `onCommandListener` block in `commandHandlers.js`.
 
 Nothing sends runtime messages after step 4, so `sw.js` no longer needs to
 cache `runtime.onMessage`. Removing it touches the event lists in three
