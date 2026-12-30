@@ -8,6 +8,21 @@ comments: true
 # Release history
 
 
+## 2.5.6 - 2026-12-30
+
+### Changed
+
+* The note about the recent tabs list being generated when *QuicKey* is first installed now says "the browser" instead of "Chrome", since it also shows up in other browsers.
+
+### Fixed
+
+* Pressing <kbd>tab</kbd> in the search box closed the popup.
+* Pressing the toolbar menu's shortcut twice quickly didn't always switch to the previous tab.
+* In Yandex Browser, the list of tabs could be empty, or the popup window could fail to open, if the browser didn't provide the URL of one of the open tabs.
+* Recently closed tabs were missing from the list of recent tabs if the browser didn't provide the time they were closed.
+* Pasting a search query that matched nothing and then clearing it could sometimes leave the recent tabs list blank. 
+
+
 ## 2.5.5 - 2026-12-19
 
 ### Fixed
