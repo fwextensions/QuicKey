@@ -1,4 +1,5 @@
 import control from "@/shared/control";
+import { getEventTime, replayAtTime } from "@/shared/eventTime";
 
 const controlledListeners = new Map();
 
@@ -7,7 +8,10 @@ const controlledListeners = new Map();
 	// gap between the old controller dying and this context taking over isn't
 	// silently dropped.  if another context has control, it will have received
 	// these same events directly, and the copies queued here will simply
-	// expire.  events older than this age are stale and are never replayed.
+	// expire.  events queued for longer than this are stale and are never
+	// replayed.  this doesn't count any time sw.js held the event before it got
+	// here, or a slow worker start would use up the limit before we could take
+	// control.
 const MaxQueuedEventAge = 1000;
 const MaxQueuedEvents = 50;
 
@@ -20,7 +24,7 @@ function pruneQueuedEvents()
 {
 	const cutoff = Date.now() - MaxQueuedEventAge;
 
-	queuedEvents = queuedEvents.filter(({ time }) => time > cutoff)
+	queuedEvents = queuedEvents.filter(({ queuedTime }) => queuedTime > cutoff)
 		.slice(-MaxQueuedEvents);
 }
 
@@ -39,7 +43,12 @@ function createControlledListener(
 				// granted the lock shortly, it'll be replayed; otherwise,
 				// it'll expire out of the queue.
 			pruneQueuedEvents();
-			queuedEvents.push({ listener, eventArgs, time: Date.now() });
+			queuedEvents.push({
+				listener,
+				eventArgs,
+				queuedTime: Date.now(),
+				eventTime: getEventTime(),
+			});
 		};
 
 		controlledListeners.set(listener, controlledListener);
@@ -106,8 +115,8 @@ control.onHeld(() => {
 
 	queuedEvents = [];
 
-	for (const { listener, eventArgs } of events) {
-		listener(...eventArgs);
+	for (const { listener, eventArgs, eventTime } of events) {
+		replayAtTime(eventTime, () => listener(...eventArgs));
 	}
 });
 

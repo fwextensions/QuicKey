@@ -1,4 +1,5 @@
 import log from "@/background/persistent-log";
+import { replayAtTime } from "@/shared/eventTime";
 
 	// recommended by wOxxOm for avoiding service worker install issues
 	// https://groups.google.com/a/chromium.org/g/chromium-extensions/c/yo_2j-N0-Vg/m/kMDVdhaIAAAJ
@@ -232,12 +233,10 @@ function cacheEvents(
 			globalThis.DEBUG && console.log("◆ dispatching", eventName, eventArgs);
 			LoggedEvents.has(eventName) && log("◆ sw dispatching:", eventName);
 
-				// the handlers run inside dispatch(), so they can read this to
-				// find out when the event really happened, rather than taking
-				// the time of the replay
-			globalThis.replayedEventTime = time;
-
-			try {
+				// the handlers run inside dispatch(), so they can call
+				// getEventTime() to find out when the event really happened,
+				// rather than taking the time of the replay
+			replayAtTime(time, () => {
 				getEvent(eventName).dispatch(...eventArgs);
 
 					// the port's onConnect handlers have added their listeners
@@ -246,9 +245,7 @@ function cacheEvents(
 				for (const message of portMessages) {
 					eventArgs[0].onMessage.dispatch(message, eventArgs[0]);
 				}
-			} finally {
-				globalThis.replayedEventTime = undefined;
-			}
+			});
 		}
 	}
 }

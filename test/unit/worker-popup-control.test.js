@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { resetContexts, createContext } from "../support/context";
 import { createPopupLinkFake } from "../support/popup-link";
+import { replayAtTime } from "@/shared/eventTime";
 import popupWindow from "@/background/popup-window";
 import settings from "@/background/settings";
 import toolbarIcon from "@/background/toolbar-icon";
@@ -89,7 +90,9 @@ async function flush(
 	// the tests poke at
 function loadContext(
 	pathname,
-	{ getHandoff, popupLink = createPopupLinkFake() } = {})
+	{ getHandoff, popupLink = createPopupLinkFake() } = {},
+		// called right after the controller starts, before it has control
+	onStarted)
 {
 	return createContext(pathname, async () => {
 		const { startController } = await import("@/shared/controller");
@@ -97,6 +100,9 @@ function loadContext(
 		const control = (await import("@/shared/control")).default;
 		const recentTabs = (await import("@/background/recent-tabs")).default;
 		const controller = startController({ popupLink, getHandoff });
+
+		expect(control.isHeld()).toBe(false);
+		onStarted?.();
 
 		return {
 			control,
@@ -189,6 +195,36 @@ describe("worker alone", () => {
 		resolve({ ...DefaultSettings, navigateRecentsWithPopup: true });
 		await flush();
 
+		expect(popupWindow.create).toHaveBeenCalledOnce();
+	});
+
+		// sw.js replays the command that started the worker before the worker has
+		// control, so it's held a second time in controlledEvent.js
+	it.each([
+		["runs if it's under 5 s old", 4000, 1],
+		["is dropped if it's over 5 s old", 6000, 0],
+	])("a command replayed before the worker has control %s, counting from the key press", async (name, age, createCount) => {
+		await loadContext("/background.html", {}, () => {
+			replayAtTime(Date.now() - age,
+				() => chrome.commands.onCommand.dispatch(OpenPopupCommand));
+		});
+		await flush();
+
+		expect(popupWindow.create).toHaveBeenCalledTimes(createCount);
+	});
+
+	it("a command replayed after the worker has control counts from the key press", async () => {
+		await loadContext("/background.html");
+		await flush();
+
+		replayAtTime(Date.now() - 6000,
+			() => chrome.commands.onCommand.dispatch(OpenPopupCommand));
+		await flush();
+		expect(popupWindow.create).not.toHaveBeenCalled();
+
+			// the time doesn't stick around for the next one
+		chrome.commands.onCommand.dispatch(OpenPopupCommand);
+		await flush();
 		expect(popupWindow.create).toHaveBeenCalledOnce();
 	});
 

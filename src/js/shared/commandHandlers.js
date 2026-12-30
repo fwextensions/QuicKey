@@ -3,6 +3,7 @@ import { createCommandQueue } from "@/shared/commandQueue";
 import state from "@/shared/state";
 import control from "@/shared/control";
 import menuState from "@/shared/menuState";
+import { getEventTime } from "@/shared/eventTime";
 import { addListener, removeListener } from "@/shared/controlledEvent";
 import popupWindow from "@/background/popup-window";
 import toolbarIcon from "@/background/toolbar-icon";
@@ -111,7 +112,8 @@ async function handleCommand(
 	command,
 	tab)
 {
-	const receivedTime = Date.now();
+		// this has to come before anything's awaited
+	const receivedTime = getEventTime();
 
 	log("command received:", command, "menuOpen:", menuState.trackedOpen);
 

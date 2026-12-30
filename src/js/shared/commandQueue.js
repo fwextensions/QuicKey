@@ -9,7 +9,8 @@ import log from "@/background/persistent-log";
 	// against with MaxCachedEventAge for events replayed after a worker start.
 	// it was 2 s, but a toggle pressed right after a cold start could spend
 	// that long just flushing the replayed focus change's addTab, so it was
-	// dropped even though the user was still waiting on it.
+	// dropped even though the user was still waiting on it.  the age includes
+	// any time the shortcut spent waiting for the worker to start.
 const MaxCommandAge = 5000;
 
 const tracker = trackers.background;
@@ -45,7 +46,7 @@ function trackCommand(
 	const phases = {};
 	let phaseStart;
 	const context = {
-			// when the shortcut was pressed, as far as we know
+			// when the shortcut was pressed
 		receivedTime,
 			// the active tab that onCommand passed, if any
 		tab,

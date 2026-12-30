@@ -1,3 +1,5 @@
+import { getEventTime } from "@/shared/eventTime";
+
 	// pressing the shortcut for the menu or the popup window again right after
 	// it opens closes it, and that double-press toggles to the previous tab.
 	// Chrome doesn't tell the extension about either press of the menu's
@@ -100,7 +102,7 @@ export default function watchForDoublePress(
 		// still starting, use when it arrived.  the time of the replay would
 		// make a menu that had been open through a slow start look like it had
 		// only just opened, and closing it would be taken for a double-press.
-	const connectTime = globalThis.replayedEventTime ?? Date.now();
+	const connectTime = getEventTime();
 	const shortcutPromise = getShortcut
 		? Promise.resolve().then(getShortcut).catch(() => null)
 		: null;

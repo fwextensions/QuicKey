@@ -25,12 +25,12 @@ and 6e, which are bug fixes, and 5, 6b and 6c, which say what they change.
 | 5 | The popup fills in its own state when it takes control | done, checked in Chrome |
 | 6a | Command queue module | done, checked in Chrome |
 | 6b | Menu-state module | done, checked in Chrome |
-| 6c | One age policy for events | not started |
+| 6c | One age policy for events | done, not yet checked in Chrome |
 | 6d | One function that decides what each shortcut does | not started |
 | 6e | Hold presses until the popup page is ready | not started |
 | 7 | Cleanup | not started |
 
-Next is step 6c. Repeat "Checks in Chrome" below after each step.
+Next is step 6d. Repeat "Checks in Chrome" below after each step.
 
 An earlier attempt at steps 1 to 4 is on `claude/optimistic-davinci-yit9ru`,
 based on c099c0a. `dev` never took it, and has since moved 58 commits. Merging
@@ -560,11 +560,12 @@ recents right away.
 
 #### 6c: one age policy for events
 
-A command's age is measured from when the event arrived. That time is lost twice on
+A command's age is measured from when the event arrived. That time was lost twice on
 a cold start, once in the `sw.js` replay and again in the queue in
-`controlledEvent.js`, so both have to pass it on. The 1 s limit in
-`controlledEvent.js` still has to count from when it queued the event, or a slow
-start would drop shortcuts that are still wanted.
+`controlledEvent.js`. Both now pass it on through `shared/eventTime.js`, and
+`handleCommand()` and `double-press.js` read it with `getEventTime()`. The 1 s limit
+in `controlledEvent.js` still counts from when it queued the event, or a slow start
+would drop shortcuts that are still wanted.
 
 Behavior change: the 5 s limit on a command includes the worker's start, so very
 slow starts may drop more presses.
