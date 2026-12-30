@@ -10,6 +10,6 @@
   "devDependencies": {
     "@astrojs/markdown-remark": "^7.4.0",
     "@astrojs/markdown-satteri": "^0.5.1",
-    "astro": "^7.5.2"
+    "astro": "^7.5.4"
   }
 }
