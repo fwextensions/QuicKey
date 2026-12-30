@@ -30,12 +30,7 @@ const disqusURL = frontmatter.disqus_url ?? new URL(Astro.url.pathname, Astro.si
 						</ul>
 					</nav>
 				)}
-				{frontmatter.os_switch && (
-					<div class="os-picker">
-						<p class="toc-title">Show shortcuts for</p>
-						<OsSwitch />
-					</div>
-				)}
+				{frontmatter.os_switch && <OsSwitch stacked />}
 			</aside>
 		)}
 

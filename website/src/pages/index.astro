@@ -73,10 +73,7 @@ const features = [
 				))}
 			</ul>
 			<div class="features-footer">
-				<div class="features-os">
-					<span id="features-os-label">Shortcuts for</span>
-					<OsSwitch label="Show shortcuts for" />
-				</div>
+				<OsSwitch />
 			</div>
 		</section>
 
@@ -163,14 +160,6 @@ const features = [
 		font-family: var(--font-display);
 		font-size: clamp(24px, 4vw, 40px);
 		letter-spacing: -0.01em;
-	}
-
-	.features-os {
-		display: inline-flex;
-		align-items: center;
-		gap: 12px;
-		color: var(--text-faint);
-		font-size: 14px;
 	}
 
 	.feature-cards {

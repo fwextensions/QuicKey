@@ -136,6 +136,20 @@ html:not([data-os]) [data-os-only]:not([data-os-only~="win"]) {
 
 .os-switch {
 	display: inline-flex;
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	color: var(--text-faint);
+	font-size: 14px;
+}
+
+.os-switch.stacked {
+	flex-direction: column;
+	align-items: flex-start;
+}
+
+.os-switch-buttons {
 	overflow: hidden;
 	border: 1px solid var(--border-strong);
 	border-radius: 8px;
@@ -358,7 +372,7 @@ button.copy {
 	font-size: 11px;
 }
 
-.os-picker {
+.sidebar .os-switch {
 	margin-bottom: 28px;
 }
 
@@ -510,7 +524,7 @@ body.edge p.no-edge {
 		padding: 24px 0 0;
 	}
 
-	.os-picker {
+	.sidebar .os-switch {
 		margin-bottom: 0;
 	}
 

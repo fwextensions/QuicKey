@@ -16,10 +16,7 @@ import { url } from "../data/site.js";
 				<h1>Shortcut cheat sheet</h1>
 				<p>Every default <em>QuicKey</em> shortcut on one page.  You can change most of them on the extension's <a href={url("/guide/#customize-shortcuts-and-other-options")}>options page</a>.</p>
 			</div>
-			<div class="sheet-os">
-				<span>Shortcuts for</span>
-				<OsSwitch />
-			</div>
+			<OsSwitch />
 		</header>
 
 		<nav class="sheet-nav" aria-label="Shortcut groups">
@@ -79,14 +76,6 @@ import { url } from "../data/site.js";
 		margin: 0;
 		color: var(--text-soft);
 		font-size: 17px;
-	}
-
-	.sheet-os {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		color: var(--text-faint);
-		font-size: 14px;
 	}
 
 	.sheet-nav {
@@ -191,7 +180,7 @@ import { url } from "../data/site.js";
 			padding: 0;
 		}
 
-		.sheet-nav, .sheet-os {
+		.sheet-nav {
 			display: none;
 		}
 

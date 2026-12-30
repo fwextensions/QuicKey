@@ -1,8 +1,13 @@
 ---
+// Labelled buttons for choosing which OS's shortcuts to show.  The label sits
+// to the left of the buttons, or above them if stacked is set.
 import { OSNames } from "../data/shortcuts.js";
 
-const { label = "Show shortcuts for" } = Astro.props;
+const { stacked = false } = Astro.props;
 ---
-<div class="os-switch" role="group" aria-label={label}>
-	{OSNames.map(([id, name]) => <button type="button" data-os={id} aria-pressed="false">{name}</button>)}
+<div class:list={["os-switch", { stacked }]} role="group" aria-labelledby="os-switch-label">
+	<span id="os-switch-label">Show shortcuts for</span>
+	<div class="os-switch-buttons">
+		{OSNames.map(([id, name]) => <button type="button" data-os={id} aria-pressed="false">{name}</button>)}
+	</div>
 </div>
