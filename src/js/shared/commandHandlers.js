@@ -351,10 +351,10 @@ function getActiveTab()
 }
 
 
-	// exported because background.js also calls this when the popup or menu
-	// port disconnects right after connecting, which means the user
-	// double-pressed the shortcut that opened it to switch tabs.  the worker
-	// does that whether or not it has control.
+	// exported because background.js also calls this when the menu's port
+	// disconnects right after connecting, which means the user double-pressed
+	// the menu's shortcut to switch tabs.  the worker does that whether or not
+	// it has control.
 export function toggleRecentTabs(
 	fromShortcut,
 	receivedTime = Date.now(),

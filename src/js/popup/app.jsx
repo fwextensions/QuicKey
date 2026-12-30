@@ -1245,8 +1245,8 @@ export default class App extends React.Component {
 		reason)
 	{
 		if (this.sessionStart !== null) {
-				// a session under MaxPopupLifetime in background.js is a
-				// double-press of the shortcut to toggle tabs, rather than the
+				// a menu session under MaxPopupLifetime in double-press.js is a
+				// double-press of its shortcut to toggle tabs, rather than the
 				// user looking at the list
 			this.props.tracker.event("popup-session", {
 				ms: Math.round(performance.now() - this.sessionStart),

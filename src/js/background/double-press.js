@@ -1,13 +1,13 @@
 import { getEventTime } from "@/shared/eventTime";
 
-	// pressing the shortcut for the menu or the popup window again right after
-	// it opens closes it, and that double-press toggles to the previous tab.
-	// Chrome doesn't tell the extension about either press of the menu's
-	// shortcut, and the popup window's page is the one going away, so the
-	// worker has to work it out from the page's port.
+	// pressing the menu's shortcut again right after it opens closes it, and
+	// that double-press toggles to the previous tab.  Chrome doesn't tell the
+	// extension about either press, so the worker has to work it out from the
+	// port of the menu's page.  the popup window has no double-press, since
+	// pressing its shortcut again moves the selection down.
 
-	// if the popup or menu is opened and closed within this time, it's taken
-	// for a second press of the shortcut that opened it
+	// if the menu is opened and closed within this time, it's taken for a
+	// second press of the shortcut that opened it
 const MaxPopupLifetime = 450;
 	// when the menu's page saw the second press itself, how long after the
 	// page started the key can have gone down.  the port's lifetime is a poor
@@ -72,14 +72,12 @@ export function isShortcutKey(
 	// opened its page.  returns functions to call with each message the page
 	// posts, and with the time the port closed.  openTime is when it connected.
 	//
-	// getShortcut is passed for the menu.  it returns a promise of the menu's
-	// shortcut, and it's called now, so the answer is ready by the time the
-	// port closes.  the user can change the shortcut at any time and Chrome
-	// doesn't say when, so it's asked for each time the menu opens.  if the
-	// page reported a press of that shortcut, when the key went down decides
-	// it.  otherwise it's whether the port closed within MaxPopupLifetime,
-	// which is all there is to go on when:
-	//   - it's the popup window's port
+	// getShortcut returns a promise of the menu's shortcut.  it's called now,
+	// so the answer is ready by the time the port closes.  the user can change
+	// the shortcut at any time and Chrome doesn't say when, so it's asked for
+	// each time the menu opens.  if the page reported a press of that shortcut,
+	// when the key went down decides it.  otherwise it's whether the port
+	// closed within MaxPopupLifetime, which is all there is to go on when:
 	//   - the press came before the menu had the focus.  it goes to the
 	//     browser window then, and Chrome closes the menu before it's shown.
 	//   - Chrome didn't return the shortcut, which it sometimes doesn't

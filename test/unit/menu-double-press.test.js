@@ -1,9 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 
-	// background.js toggles to the previous tab when the popup window or the
-	// toolbar menu is closed by a second press of the shortcut that opened
-	// it.  the worker does that whether or not it has control.  see
+	// background.js toggles to the previous tab when the toolbar menu is closed
+	// by a second press of the shortcut that opened it.  the worker does that whether or not it has control.  see
 	// double-press.test.js for what counts as a double-press, and
 	// worker-popup-control.test.js for a toggle in a worker without control.
 	//
@@ -67,10 +66,9 @@ function flush()
 
 
 function openPort(
-	name,
-	props = {})
+	name)
 {
-	const port = Object.assign(chrome.runtime.connect(), props);
+	const port = chrome.runtime.connect();
 
 	port.name = name;
 	chrome.runtime.onConnect.dispatch(port);
@@ -94,31 +92,16 @@ describe("a port that closes soon after background.js sees it open", () => {
 		vi.useRealTimers();
 	});
 
-	it("toggles tabs when it's the popup window's, since that's a double-press", () => {
+		// a second press of the popup window's shortcut moves the selection
+		// down.  its port only closes this soon if its page is destroyed, like
+		// when the user closes the window or it was already closing when the
+		// worker started and connected its own port to it.
+	it("doesn't toggle when it's the popup window's, however soon it closes", async () => {
 		const port = openPort("popup");
 
 		vi.advanceTimersByTime(MaxPopupLifetime - 50);
 		port.onDisconnect.dispatch(port);
-
-		expect(toggleRecentTabs).toHaveBeenCalled();
-	});
-
-	it("doesn't toggle once the popup window has been open longer than a double-press takes", () => {
-		const port = openPort("popup");
-
-		vi.advanceTimersByTime(MaxPopupLifetime + 50);
-		port.onDisconnect.dispatch(port);
-
-		expect(toggleRecentTabs).not.toHaveBeenCalled();
-	});
-
-		// the worker makes this port for itself at startup when the popup
-		// window is already open.  it drops right away if the window was
-		// closing, which isn't the user pressing anything.
-	it("doesn't toggle when it's the worker's stand-in for the popup window's port", () => {
-		const port = openPort("popup", { isStandIn: true });
-
-		port.onDisconnect.dispatch(port);
+		await flush();
 
 		expect(toggleRecentTabs).not.toHaveBeenCalled();
 	});

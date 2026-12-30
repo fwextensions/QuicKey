@@ -25,7 +25,7 @@ and 6e, which are bug fixes, and 5, 6b and 6c, which say what they change.
 | 5 | The popup fills in its own state when it takes control | done, checked in Chrome |
 | 6a | Command queue module | done, checked in Chrome |
 | 6b | Menu-state module | done, checked in Chrome |
-| 6c | One age policy for events | done, not yet checked in Chrome |
+| 6c | One age policy for events | done, checked in Chrome, except for shortcuts pressed while Chrome is starting |
 | 6d | One function that decides what each shortcut does | not started |
 | 6e | Hold presses until the popup page is ready | not started |
 | 7 | Cleanup | not started |
@@ -592,9 +592,7 @@ connected, so that test has to change.
 
 ### Step 7: cleanup
 
-Remove the commented-out `onCommandListener` block in `commandHandlers.js`,
-and the stale "double-press of alt-Q" comment in `background.js`. The
-shortcut has been the menu's alt-E since the popup existed.
+Remove the commented-out `onCommandListener` block in `commandHandlers.js`.
 
 Nothing sends runtime messages after step 4, so `sw.js` no longer needs to
 cache `runtime.onMessage`. Removing it touches the event lists in three

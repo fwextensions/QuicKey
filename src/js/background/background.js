@@ -184,9 +184,6 @@ chrome.runtime.onConnect.addListener(port => {
 	}
 //console.log("---- background: onConnect", port?.name);
 
-		// the port this worker made for itself at startup, below, rather than
-		// one a page opened in init.js
-	const isStandIn = port.isStandIn === true;
 		// the window the menu opened over, so a failed pick can say whether it
 		// was of a tab in another window.  kept as a promise, since a quick
 		// pick can arrive before it resolves.
@@ -244,36 +241,32 @@ DEBUG && console.log("== onConnect", port.name, state.startingUp);
 		}
 	});
 
-		// a popup window or menu that's closed by a second press of its
-		// shortcut is a double-press, so toggle the tabs.  the worker does
-		// that even when the popup window's page has control: the menu
-		// connecting always wakes the worker, its timing of the port doesn't
-		// depend on a hidden page that can be slow to hear about the close,
-		// and for the popup window, its own page is the one going away.
+		// a menu that's closed by a second press of its shortcut is a
+		// double-press, so toggle the tabs.  the worker does that even when the
+		// popup window's page has control: the menu connecting always wakes the
+		// worker, and its timing of the port doesn't depend on a hidden page
+		// that can be slow to hear about the close.
 		// the menu's page reports the keys it sees, so a second press can be
 		// timed from the key going down rather than from the port closing.
-		// a stand-in port can't be a double-press: it's made when the worker
-		// starts, not when the user opens anything.  it drops right away if
-		// the popup page was already closing, such as after a hide behavior
-		// change, which woke the worker and then switched to the previous tab.
-	if (!isStandIn) {
+		// this is only for the menu.  a second press of the popup window's
+		// shortcut moves the selection down, and doesn't close its page.
+	if (port.name == "menu") {
 		watchForDoublePress(
 			port,
 			(press) => {
-				logDoublePress(port.name, press);
+				logDoublePress(press);
 				controller.toggleRecentTabs();
 			},
-			port.name == "menu" ? getMenuShortcut : undefined
+			getMenuShortcut
 		);
 	}
 });
 
 
 function logDoublePress(
-	name,
 	{ pressTime, lifetime })
 {
-	log("double-press of the", name, "shortcut:", pressTime !== undefined
+	log("double-press of the menu shortcut:", pressTime !== undefined
 		? `key down ${pressTime} ms after the page started`
 		: `closed after ${lifetime} ms`);
 }
@@ -285,8 +278,7 @@ let lastClosedMenu = null;
 	// sw.js calls this for a port that opened and closed while the worker was
 	// still starting, since it can't be replayed to the onConnect listener
 	// above.  a double-press of the menu's shortcut that started a slow worker
-	// did nothing without this.  the popup window's page isn't checked, since
-	// it takes a running worker to open it.
+	// did nothing without this.
 function handleClosedPort(
 	{ name, ...session })
 {
@@ -298,7 +290,7 @@ function handleClosedPort(
 	checkClosedPort(
 		session,
 		async (press) => {
-			logDoublePress(name, press);
+			logDoublePress(press);
 
 				// the user may have opened the menu again when nothing happened,
 				// so only the last one counts.  if it's still open, switching
@@ -347,8 +339,6 @@ chrome.runtime.getContexts({ contextTypes: [chrome.runtime.ContextType.TAB] })
 			// check that the popup window is open, and not just the Options tab
 		if (initialViews.some(isPopupWindow)) {
 			const popupPort = chrome.runtime.connect({ name: "popup" });
-
-			popupPort.isStandIn = true;
 
 				// generate a connect event with this new port.  if there's no popup
 				// window for it connect to, it'll immediately close.
