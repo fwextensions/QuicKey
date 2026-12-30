@@ -313,6 +313,31 @@ html:not([data-os]) [data-os-only]:not([data-os-only~="win"]) {
 	font-size: 14px;
 }
 
+/* keep the header in view, so that the sidebar always fits in the space below it.
+   In narrower windows, the header scrolls away and the sidebar is above the
+   text. */
+@media (min-width: 901px) {
+	html {
+		--header-height: 70px;
+
+			/* keep the header from covering the heading a link jumps to */
+		scroll-padding-top: var(--header-height);
+	}
+
+	.site-header {
+		position: sticky;
+		top: 0;
+		z-index: 1;
+		height: var(--header-height);
+		background: var(--bg);
+	}
+
+	.sidebar {
+		top: var(--header-height);
+		max-height: calc(100vh - var(--header-height));
+	}
+}
+
 .content {
 	flex: 1 1 0;
 	min-width: 0;
