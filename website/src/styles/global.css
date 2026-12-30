@@ -18,6 +18,7 @@
 	--on-accent: light-dark(#ffffff, #1a1a1a);
 	--accent-tint: light-dark(#eef0f4, #1d212b);
 	--accent-border: light-dark(#c6ccda, #454b5e);
+	--success: light-dark(#1a7f37, #3fb950);
 	--shadow: light-dark(rgba(20, 24, 60, 0.16), rgba(0, 0, 0, 0.5));
 
 	--font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
@@ -136,7 +137,6 @@ html:not([data-os]) [data-os-only]:not([data-os-only~="win"]) {
 
 .os-switch {
 	display: inline-flex;
-	display: inline-flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 8px;
@@ -150,6 +150,7 @@ html:not([data-os]) [data-os-only]:not([data-os-only~="win"]) {
 }
 
 .os-switch-buttons {
+	display: inline-flex;
 	overflow: hidden;
 	border: 1px solid var(--border-strong);
 	border-radius: 8px;
@@ -244,7 +245,7 @@ html:not([data-os]) [data-os-only]:not([data-os-only~="win"]) {
 
 /* buttons */
 
-.button, button.copy {
+.button {
 	display: inline-block;
 	padding: 9px 18px;
 	border: 1px solid var(--accent);
@@ -259,7 +260,7 @@ html:not([data-os]) [data-os-only]:not([data-os-only~="win"]) {
 	transition: background-color 0.15s ease-out, border-color 0.15s ease-out;
 }
 
-.button:hover, .button:focus-visible, button.copy:hover {
+.button:hover, .button:focus-visible {
 	border-color: var(--accent-hover);
 	color: var(--on-accent);
 	background: var(--accent-hover);
@@ -287,11 +288,6 @@ html:not([data-os]) [data-os-only]:not([data-os-only~="win"]) {
 	padding-left: 0.5em;
 	font-weight: 400;
 	opacity: 0.85;
-}
-
-button.copy {
-	padding: 5px 14px;
-	font-size: 14px;
 }
 
 
@@ -472,6 +468,52 @@ pre code {
 	background: none;
 }
 
+/* site.js wraps each code block in one of these and adds the copy button, which
+   is outside the <pre> so that it stays put when the code scrolls sideways */
+.code-block {
+	position: relative;
+}
+
+.copy-button {
+	position: absolute;
+	top: 9px;
+	right: 9px;
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	border: 1px solid var(--border-strong);
+	border-radius: 6px;
+	color: var(--text-soft);
+	background: var(--surface-raised);
+	cursor: pointer;
+}
+
+.copy-button:hover {
+	color: var(--text);
+	background: var(--surface);
+}
+
+.copy-button svg {
+	width: 16px;
+	height: 16px;
+	fill: currentColor;
+}
+
+.copy-button .check-icon, .copy-button.copied .copy-icon {
+	display: none;
+}
+
+.copy-button.copied .check-icon {
+	display: block;
+}
+
+.copy-button.copied {
+	border-color: var(--success);
+	color: var(--success);
+}
+
 section.comments {
 	margin-top: 4em;
 }
@@ -544,7 +586,7 @@ body.edge p.no-edge {
 }
 
 @media print {
-	.site-header, .sidebar, .site-footer, section.comments, .os-switch {
+	.site-header, .sidebar, .site-footer, section.comments, .os-switch, .copy-button {
 		display: none;
 	}
 }

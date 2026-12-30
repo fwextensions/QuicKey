@@ -113,6 +113,49 @@ for (const button of osButtons) {
 showOS(OSNames.includes(root.dataset.os) ? root.dataset.os : "win");
 
 
+// add a copy button to each code block, which shows a check for a couple of
+// seconds after it's clicked.  The icons are from the Octicons set.
+
+const CopyIcons = `
+	<svg class="copy-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25Z"/><path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"/></svg>
+	<svg class="check-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/></svg>
+`;
+
+for (const pre of document.querySelectorAll(".content pre")) {
+	const block = document.createElement("div");
+	const button = document.createElement("button");
+	const showCopied = (copied) => {
+		button.classList.toggle("copied", copied);
+		button.title = copied ? "Copied!" : "Copy";
+		button.setAttribute("aria-label", button.title);
+	};
+	let timer;
+
+	block.className = "code-block";
+	button.type = "button";
+	button.className = "copy-button";
+	button.innerHTML = CopyIcons;
+	showCopied(false);
+	pre.replaceWith(block);
+	block.append(pre, button);
+
+	button.addEventListener("click", async () => {
+		clearTimeout(timer);
+
+		try {
+			await navigator.clipboard.writeText(pre.textContent.trimEnd());
+			showCopied(true);
+			timer = setTimeout(() => showCopied(false), 2000);
+		} catch (e) {
+				// the browser blocked the copy, so select the code to make it
+				// easy to copy by hand
+			showCopied(false);
+			getSelection().selectAllChildren(pre);
+		}
+	});
+}
+
+
 // highlight the table of contents link for the last heading that's scrolled
 // past the top third of the window
 

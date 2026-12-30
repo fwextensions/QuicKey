@@ -42,8 +42,6 @@ Do you wish Chrome had the same <b><kbd>ctrl</kbd><kbd>tab</kbd></b> tab navigat
            keybinding: "Ctrl+Tab"
        });
 
-    <button class="copy" onclick="copyCode(0)">Copy to Clipboard</button>
-
 6. Click into the console area of DevTools and paste the code next to the `>`.
 
     <img src="../img/code-pasted.png">
@@ -81,29 +79,5 @@ Note that you'll naturally lose the <b><kbd>ctrl</kbd><kbd>tab</kbd></b> and <b>
     	}
 
         document.body.classList.add("edge");
-    }
-    
-    
-    function copyCode(
-        index)
-    {
-        var copyFrom = document.createElement("textarea"),
-            body = document.body,
-            source = document.getElementsByTagName("pre")[index],
-            result;
-
-		if (source) {
-			copyFrom.textContent = source.textContent;
-			body.appendChild(copyFrom);
-			copyFrom.select();
-			result = document.execCommand("copy");
-			body.removeChild(copyFrom);
-	
-			if (!result) {
-				alert("The browser blocked the copy action for some reason.");
-			}
-		} else {
-			alert("The code couldn't be found. Please copy it manually.");
-		}
     }
 </script>
