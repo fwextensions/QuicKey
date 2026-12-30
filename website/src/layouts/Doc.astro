@@ -1,0 +1,64 @@
+---
+// Layout for the markdown pages.  It adds a table of contents built from the
+// page's h2 headings, the OS picker on pages with os_switch in their front
+// matter, and Disqus comments on pages with comments.
+import Base from "./Base.astro";
+import OsSwitch from "../components/OsSwitch.astro";
+import { site } from "../data/site.js";
+
+const { frontmatter = {} } = Astro.props;
+const html = await Astro.props.compiledContent?.() ?? "";
+const toc = [...html.matchAll(/<h2 id="([^"]+)"[^>]*>([\s\S]*?)<\/h2>/g)]
+		// headings can contain <kbd> tags, so keep their HTML but drop any
+		// anchors, since the TOC wraps each one in its own link
+	.map(([, id, inner]) => ({ id, html: inner.replace(/<\/?a\b[^>]*>/g, "") }));
+const showTOC = toc.length >= 3;
+const showSidebar = showTOC || frontmatter.os_switch;
+	// pages that have moved can keep their existing comment thread by setting
+	// disqus_url to their old address
+const disqusURL = frontmatter.disqus_url ?? new URL(Astro.url.pathname, Astro.site).href;
+---
+<Base title={frontmatter.title} description={frontmatter.description} bodyClass="doc">
+	<div class="page">
+		{showSidebar && (
+			<aside class="sidebar">
+				{showTOC && (
+					<nav class="toc" aria-label="On this page">
+						<p class="toc-title">On this page</p>
+						<ul>
+							{toc.map(({ id, html }) => <li><a href={`#${id}`} set:html={html} /></li>)}
+						</ul>
+					</nav>
+				)}
+				{frontmatter.os_switch && (
+					<div class="os-picker">
+						<p class="toc-title">Show shortcuts for</p>
+						<OsSwitch />
+					</div>
+				)}
+			</aside>
+		)}
+
+		<main class="content">
+			<slot />
+
+			{frontmatter.comments && (
+				<section id="disqus_thread" class="comments"></section>
+				<script is:inline define:vars={{ disqusURL, shortname: site.disqusShortname }}>
+					var disqus_config = function() {
+						this.page.url = disqusURL;
+						this.page.identifier = "";
+					};
+
+					(function() {
+						var d = document, s = d.createElement("script");
+						s.src = "https://" + shortname + ".disqus.com/embed.js";
+						s.setAttribute("data-timestamp", +new Date());
+						(d.head || d.body).appendChild(s);
+					})();
+				</script>
+				<noscript>Please enable JavaScript to view the <a href="https://disqus.com/?ref_noscript">comments powered by Disqus.</a></noscript>
+			)}
+		</main>
+	</div>
+</Base>

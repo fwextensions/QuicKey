@@ -1,0 +1,21 @@
+---
+// Renders one shortcut from src/data/shortcuts.js as a row of keycaps.  When
+// the combo differs between operating systems, every variant is rendered and
+// CSS shows only the one that matches the data-os attribute on <html>.
+const { combo } = Astro.props;
+const variants = new Map();
+
+for (const os of ["win", "mac", "linux"]) {
+	const keys = combo[os] ?? combo.win;
+	const id = keys.join(" ");
+
+	if (variants.has(id)) {
+		variants.get(id).os.push(os);
+	} else {
+		variants.set(id, { os: [os], keys });
+	}
+}
+---
+{[...variants.values()].map(({ os, keys }) => (
+	<b class="keys" data-os-only={variants.size > 1 ? os.join(" ") : undefined}>{keys.map((key) => <kbd>{key}</kbd>)}</b>
+))}

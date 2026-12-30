@@ -1,22 +1,26 @@
 ---
 
-title: QuicKey
-image: img/og-image.png
+layout: ../layouts/Doc.astro
+title: Guide
 comments: true
 os_switch: true
+# this page used to be the home page, so keep its comment thread
+disqus_url: https://fwextensions.github.io/QuicKey/
 
 ---
 
-#### *QuicKey* lets you navigate all of your Chrome tabs by typing just part of a page's title or URL.  No mouse needed!
+# Using QuicKey
+
+<p class="lead"><em>QuicKey</em> lets you navigate all of your Chrome tabs by typing just part of a page's title or URL.  No mouse needed!</p>
 
 
 ## Installation
 
 Install *QuicKey* from the <a href="https://chrome.google.com/webstore/detail/quickey-–-the-quick-tab-s/ldlghkoiihaelfnggonhjnfiabmaficg">Chrome Web Store</a>.
 
-Once the extension is installed, you can click the <img src="img/icon-38.png" style="height: 19px; vertical-align: text-bottom;"> button on the toolbar to open the search box.  But if you like this extension, you'll probably prefer using the default keyboard shortcut listed above.
+Once the extension is installed, you can click the <img src="../img/icon-38.png" style="height: 19px; vertical-align: text-bottom;"> button on the toolbar to open the search box.  But if you like this extension, you'll probably prefer using the default keyboard shortcut: <b><kbd>alt</kbd><kbd>Q</kbd></b> (<b><kbd>ctrl</kbd><kbd>Q</kbd></b> on macOS).
 
-You can customize the shortcut key by right-clicking the *QuicKey* icon and selecting *Options*.  Or manually add a <b><kbd>ctrl</kbd><kbd>tab</kbd></b> [keyboard shortcut](ctrl-tab).
+You can customize the shortcut key by right-clicking the *QuicKey* icon and selecting *Options*.  Or manually add a <b><kbd>ctrl</kbd><kbd>tab</kbd></b> [keyboard shortcut](../ctrl-tab/).
 
 
 ## <a name="mru"></a>Switch between the most recently used tabs
@@ -55,7 +59,7 @@ You can also view each tab as you navigate through the recents list, taking as l
 
 With a little extra work, you can even make *QuicKey* respond to the Holy Grail of keyboard shortcuts: <b><kbd>ctrl</kbd><kbd>tab</kbd></b>.  
 
-[Learn how](ctrl-tab).
+[Learn how](../ctrl-tab/).
 
 
 ## Search for a tab quickly
@@ -88,9 +92,11 @@ If you type more than 28 letters, which should be plenty to find the right tab, 
 
 ## Customize shortcuts and other options
 
-To customize how *QuicKey* behaves, click the <img src="img/gear.svg" style="height: 1em"> icon in the popup window or menu, or right-click its toolbar icon <img src="img/icon-38.png" style="height: 19px; vertical-align: text-bottom;"> and select *Options*:
+All of the default shortcuts are listed on the [shortcut cheat sheet](../shortcuts/).
 
-<img src="img/options-in-menu.png" style="width: 208px;">
+To customize how *QuicKey* behaves, click the <img src="../img/gear.svg" style="height: 1em"> icon in the popup window or menu, or right-click its toolbar icon <img src="../img/icon-38.png" style="height: 19px; vertical-align: text-bottom;"> and select *Options*:
+
+<img src="../img/options-in-menu.png" style="width: 208px;">
 
 There you can:
 
@@ -104,7 +110,7 @@ There you can:
   * Mark tabs the browser has discarded or frozen with a dimmed icon
   * Use pinyin to search for Chinese characters
 
-When a *QuicKey* update adds new settings, the <img src="img/gear.svg" style="height: 1em"> icon will display a red dot to let you know.
+When a *QuicKey* update adds new settings, the <img src="../img/gear.svg" style="height: 1em"> icon will display a red dot to let you know.
 
 
 ## Limit navigation to the current browser window
@@ -118,15 +124,15 @@ You can also limit searching for tabs to the current browser window.
 
 To close the selected tab, press <b><kbd>ctrl</kbd><kbd>W</kbd></b> (<b><kbd>cmd</kbd><kbd>ctrl</kbd><kbd>W</kbd></b> on macOS, <b><kbd>ctrl</kbd><kbd>alt</kbd><kbd>W</kbd></b> on Linux).  Or hover over a tab and click the close button on the right side of the list:
 
-![Close button](img/close-button.png)
+<img src="../img/close-button.png" alt="Close button">
 
-When you open *QuicKey*, the 25 most recently closed tabs are listed below the recent tabs and shown in a faded state with a <img src="img/history.svg" style="height: 1em"> icon:
+When you open *QuicKey*, the 25 most recently closed tabs are listed below the recent tabs and shown in a faded state with a <img src="../img/history.svg" style="height: 1em"> icon:
 
-![Closed tab](img/closed-tab.png)
+<img src="../img/closed-tab.png" alt="Closed tab">
 
 They are also returned when you type a query, though their rank in the list of results is lower than open tabs.  Click a closed tab to reopen it in its original location and with all of its browsing history intact.
 
-If you don't want any closed tabs to be shown, open the *QuicKey options* page and uncheck *Include recently closed tabs in the search results* in the *General* section.  You can also remove the selected closed tab from the browser's history by pressing <b><kbd>ctrl</kbd><kbd>W</kbd></b> (<b><kbd>cmd</kbd><kbd>ctrl</kbd><kbd>W</kbd></b> on macOS) or by clicking its <img src="img/clear.svg" style="height: 1em; vertical-align: middle;"> button on the right side of the list. 
+If you don't want any closed tabs to be shown, open the *QuicKey options* page and uncheck *Include recently closed tabs in the search results* in the *General* section.  You can also remove the selected closed tab from the browser's history by pressing <b><kbd>ctrl</kbd><kbd>W</kbd></b> (<b><kbd>cmd</kbd><kbd>ctrl</kbd><kbd>W</kbd></b> on macOS) or by clicking its <img src="../img/clear.svg" style="height: 1em; vertical-align: middle;"> button on the right side of the list. 
 
 
 ## Move tabs
@@ -148,7 +154,7 @@ A tab that has the same title as other open tabs will display a number to indica
 
 To find a bookmark, type <b><kbd>/</kbd><kbd>b</kbd><kbd>space</kbd></b> in the search box, and then part of the bookmark's name or URL.
 
-![Search bookmarks](img/search-bookmarks.png)
+<img src="../img/search-bookmarks.png" alt="Search bookmarks">
 
   * Press <kbd>enter</kbd> to open the bookmark in the current tab.
   * Press <b><kbd>ctrl</kbd><kbd>enter</kbd></b> (<b><kbd>cmd</kbd><kbd>enter</kbd></b> on macOS) to open it in a new tab in the current window.
@@ -161,7 +167,7 @@ As soon as you type <b><kbd>/</kbd><kbd>b</kbd><kbd>space</kbd></b>, your bookma
 
 To find something in the last 2000 pages of your browser history, type <b><kbd>/</kbd><kbd>h</kbd><kbd>space</kbd></b> in the search box, and then part of the page's name or URL.
 
-![Search history](img/search-history.png)
+<img src="../img/search-history.png" alt="Search history">
 
 The same <b><kbd>ctrl</kbd><kbd>enter</kbd></b> (<b><kbd>cmd</kbd><kbd>enter</kbd></b> on macOS) and <b><kbd>shift</kbd><kbd>enter</kbd></b> shortcuts will open the visited page in a new tab or window.
 
@@ -170,29 +176,29 @@ As soon as you type <b><kbd>/</kbd><kbd>h</kbd><kbd>space</kbd></b>, the pages f
 
 ## Delete bookmarks and history items
 
-To delete the selected bookmark or history item, press <b><kbd>ctrl</kbd><kbd>W</kbd></b> (<b><kbd>cmd</kbd><kbd>ctrl</kbd><kbd>W</kbd></b> on macOS). Or hover over an item and click the <img src="img/clear.svg" style="height: 1em; vertical-align: middle;"> button on the right side of the list. You'll be asked to confirm the deletion of bookmarks.
+To delete the selected bookmark or history item, press <b><kbd>ctrl</kbd><kbd>W</kbd></b> (<b><kbd>cmd</kbd><kbd>ctrl</kbd><kbd>W</kbd></b> on macOS). Or hover over an item and click the <img src="../img/clear.svg" style="height: 1em; vertical-align: middle;"> button on the right side of the list. You'll be asked to confirm the deletion of bookmarks.
 
 
 ## Incognito mode
 
-To switch to incognito tabs as well as normal ones, right-click the *QuicKey* icon <img src="img/icon-38.png" style="height: 19px; vertical-align: text-bottom;"> and select *Options* from the menu:
+To switch to incognito tabs as well as normal ones, right-click the *QuicKey* icon <img src="../img/icon-38.png" style="height: 19px; vertical-align: text-bottom;"> and select *Options* from the menu:
 
-<img src="img/options-in-menu.png" style="width: 208px;">
+<img src="../img/options-in-menu.png" style="width: 208px;">
 
 Scroll to the very bottom of the *General* section and then click the *Change incognito settings* button.  On the extensions page that opens, scroll down to the *Allow in incognito* option and click the toggle button:
 
-![Incognito option](img/incognito-option.png)
+<img src="../img/incognito-option.png" alt="Incognito option">
 
 Tabs in incognito mode display the incognito icon under the page's favicon, so you can distinguish a normal tab from an incognito one with the same title:
 
-![Incognito tab](img/incognito-tab.png)
+<img src="../img/incognito-tab.png" alt="Incognito tab">
 
 
 ## Dark mode
 
 *QuicKey* will respond to changes in your computer's dark mode setting with darker colors that match your browser's user interface.
 
-<img src="img/dark-mode.png" style="width: 522px;">
+<img src="../img/dark-mode.png" style="width: 522px;">
 
 
 ## Copy a URL or title
@@ -205,23 +211,23 @@ You can also copy the URL and title of the selected tab, bookmark or history ite
 
 ## Privacy policy
 
-*QuicKey* can't access or manipulate the content of any pages you visit, and doesn't transmit any information other than some anonymized performance metrics to Google Analytics and PostHog.  See the [privacy policy](./privacy) for details.
+*QuicKey* can't access or manipulate the content of any pages you visit, and doesn't transmit any information other than some anonymized performance metrics to Google Analytics and PostHog.  See the [privacy policy](../privacy/) for details.
 
 For the technically-minded, you can inspect *QuicKey*'s code on [GitHub](https://github.com/fwextensions/QuicKey).
 
 
 ## Feedback and support
 
-If you find a bug in *QuicKey* or have a suggestion for a new feature, please visit the [support page](./support).
+If you find a bug in *QuicKey* or have a suggestion for a new feature, please visit the [support page](../support/).
 
 
 ## Release history
 
-View the changes in [previous releases](./releases).
+View the changes in [previous releases](../releases/).
 
 
 ## Credits
 
-The <img src="img/gear.svg" style="height: 1em">, <img src="img/search.svg" style="height: 1em">, <img src="img/alert.svg" style="height: 1em">, <img src="img/window.svg" style="height: 1em"> and <img src="img/clear.svg" style="height: 1em; vertical-align: middle;"> icons are from the [Octicons](https://octicons.github.com/) set, used under the [MIT License](http://opensource.org/licenses/MIT).  The <img src="img/history.svg" style="height: 1em"> icon is from the [Material Icons](https://material.io/tools/icons/) set, used under the [Apache License](https://www.apache.org/licenses/LICENSE-2.0.html).
+The <img src="../img/gear.svg" style="height: 1em">, <img src="../img/search.svg" style="height: 1em">, <img src="../img/alert.svg" style="height: 1em">, <img src="../img/window.svg" style="height: 1em"> and <img src="../img/clear.svg" style="height: 1em; vertical-align: middle;"> icons are from the [Octicons](https://octicons.github.com/) set, used under the [MIT License](http://opensource.org/licenses/MIT).  The <img src="../img/history.svg" style="height: 1em"> icon is from the [Material Icons](https://material.io/tools/icons/) set, used under the [Apache License](https://www.apache.org/licenses/LICENSE-2.0.html).
 
 The string ranking algorithm is modeled on [Quicksilver](https://github.com/quicksilver/Quicksilver/blob/master/Quicksilver/Code-QuickStepCore/QSense.m)'s code.
