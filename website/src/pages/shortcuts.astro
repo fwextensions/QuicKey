@@ -46,6 +46,7 @@ import { url } from "../data/site.js";
 
 <style>
 	.sheet {
+		container-type: inline-size;
 		max-width: var(--page-width);
 		margin: 0 auto;
 		padding: 48px 40px 72px;
@@ -98,6 +99,18 @@ import { url } from "../data/site.js";
 	.sheet-groups {
 		columns: 2 440px;
 		column-gap: 20px;
+	}
+
+		/* the section links are only useful in one column.  This is the width at
+		   which two 440px columns and the gap between them fit. */
+	@container (min-width: 900px) {
+		.sheet-nav {
+			display: none;
+		}
+
+		.sheet-groups {
+			margin-top: 28px;
+		}
 	}
 
 	section {
