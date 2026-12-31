@@ -64,6 +64,9 @@ export const CommandIDs = {
 	NextTabCommand: "2-next-tab",
 	ToggleTabsCommand: "30-toggle-recent-tabs"
 };
+	// the modifier to use for navigating the MRU list when the shortcut that
+	// opens the menu or popup isn't set
+export const DefaultPopupModifier = IsMac ? "ctrl" : "alt";
 export const SpaceBehavior = {
 	Key: "spaceBehavior",
 	Select: "select",
