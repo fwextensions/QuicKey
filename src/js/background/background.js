@@ -12,6 +12,7 @@ import trackers from "@/background/page-trackers";
 import { isPopupWindow } from "@/background/popup-utils";
 import handleStartup from "@/background/startup";
 import checkMenuPick from "@/background/check-menu-pick";
+import reportShortcuts from "@/background/report-shortcuts";
 import { openPendingWelcomePage } from "@/background/welcome-page";
 import watchForDoublePress from "@/background/double-press";
 import getChromeShortcuts from "@/background/get-chrome-shortcuts";
@@ -143,6 +144,8 @@ chrome.runtime.onStartup.addListener(() => {
 			log("onStartup: recording the startup time failed:", error.message);
 			tracker.exception(error);
 		});
+
+	reportShortcuts(tracker);
 });
 
 
