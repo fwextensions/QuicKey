@@ -40,6 +40,11 @@ const KeyAliases = {
 		[0x2318, "Cmd"]         // ⌘
 	]))
 };
+	// Edge returns Left arrow and Page up where Chrome returns Left Arrow and
+	// Page Up, so ignore the case when looking up a name
+const AliasesByLowercaseName = new Map(
+	Object.entries(KeyAliases).map(([name, alias]) => [name.toLowerCase(), alias])
+);
 	// every name we know for a modifier, after KeyAliases has been applied
 const KnownModifiers = ["ctrl", "control", "alt", "opt", "shift", "cmd", "command", "meta", "search"];
 	// Chrome returns the shortcut as display text, in the browser's language, so
@@ -118,7 +123,7 @@ export default function getShortcuts()
 				// keys like "Page Up", and fix keys like "Right Arrow", to
 				// make the order conform to the code string in the key event
 			const shortcut = shortcutKeys
-				.map(key => KeyAliases[key] || key)
+				.map(key => AliasesByLowercaseName.get(key.toLowerCase()) || key)
 				.map(normalizeModifier)
 				.join(ShortcutSeparator)
 				.toLowerCase();

@@ -80,6 +80,24 @@ describe("getShortcuts", () => {
 		expect(await parse(text)).toMatchObject({ shortcut, modifierEventName });
 	});
 
+		// Edge only capitalizes the first word of a key's name
+	it.each([
+		["Left", "arrowleft"],
+		["Right", "arrowright"],
+		["Up", "arrowup"],
+		["Down", "arrowdown"],
+	])("returns the event's name for the %s arrow in Chrome and Edge", async (name, key) => {
+		expect((await parse(`Alt+${name} Arrow`)).shortcut).toBe(`alt+${key}`);
+		expect((await parse(`Alt+${name} arrow`)).shortcut).toBe(`alt+${key}`);
+	});
+
+	it.each(["Up", "Down"])("returns the event's name for page %s in Chrome and Edge", async (name) => {
+		const shortcut = `alt+page${name.toLowerCase()}`;
+
+		expect((await parse(`Alt+Page ${name}`)).shortcut).toBe(shortcut);
+		expect((await parse(`Alt+Page ${name.toLowerCase()}`)).shortcut).toBe(shortcut);
+	});
+
 	it("leaves an unset shortcut, a media key and an unknown lone modifier alone", async () => {
 		expect((await parse("")).shortcut).toBe("");
 		expect((await parse("Media Next Track")).shortcut).toBe("mediatracknext");
