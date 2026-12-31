@@ -49,7 +49,7 @@ import { url } from "../data/site.js";
 		container-type: inline-size;
 		max-width: var(--page-width);
 		margin: 0 auto;
-		padding: 48px 40px 72px;
+		padding: var(--space-12) var(--space-10) var(--space-20);
 	}
 
 	.sheet-header {
@@ -57,7 +57,7 @@ import { url } from "../data/site.js";
 		flex-wrap: wrap;
 		align-items: flex-end;
 		justify-content: space-between;
-		gap: 20px 32px;
+		gap: var(--space-5) var(--space-8);
 	}
 
 	.sheet-header > div:first-child {
@@ -66,9 +66,9 @@ import { url } from "../data/site.js";
 	}
 
 	.sheet-header h1 {
-		margin: 0 0 8px;
+		margin: 0 0 var(--space-2);
 		font-family: var(--font-display);
-		font-size: 38px;
+		font-size: var(--size-title);
 		letter-spacing: -0.02em;
 	}
 
@@ -76,16 +76,17 @@ import { url } from "../data/site.js";
 		max-width: 620px;
 		margin: 0;
 		color: var(--text-soft);
-		font-size: 17px;
+		font-size: var(--size-large);
+		line-height: 1.5;
 	}
 
 	.sheet-nav {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px 22px;
-		margin: 28px 0 20px;
-		font-size: 15px;
-		font-weight: 500;
+		gap: var(--space-2) var(--space-6);
+		margin: var(--space-6) 0 var(--space-5);
+		font-size: var(--size-body);
+		font-weight: var(--weight-regular);
 	}
 
 	.sheet-nav a {
@@ -98,7 +99,7 @@ import { url } from "../data/site.js";
 
 	.sheet-groups {
 		columns: 2 440px;
-		column-gap: 20px;
+		column-gap: var(--space-5);
 	}
 
 		/* the section links are only useful in one column.  This is the width at
@@ -109,30 +110,30 @@ import { url } from "../data/site.js";
 		}
 
 		.sheet-groups {
-			margin-top: 28px;
+			margin-top: var(--space-6);
 		}
 	}
 
 	section {
 		break-inside: avoid;
-		margin-bottom: 20px;
-		padding: 24px 26px 14px;
+		margin-bottom: var(--space-5);
+		padding: var(--space-6) var(--space-6) var(--space-4);
 		border: 1px solid var(--border);
-		border-radius: 12px;
+		border-radius: var(--radius-large);
 		background: var(--surface);
-		scroll-margin-top: 16px;
+		scroll-margin-top: var(--space-4);
 	}
 
 	h2 {
 		margin: 0;
 		font-family: var(--font-display);
-		font-size: 21px;
+		font-size: var(--size-large);
 	}
 
 	.blurb {
-		margin: 4px 0 12px;
+		margin: var(--space-1) 0 var(--space-3);
 		color: var(--text-soft);
-		font-size: 15px;
+		font-size: var(--size-small);
 	}
 
 	dl {
@@ -142,8 +143,8 @@ import { url } from "../data/site.js";
 	.row {
 		display: flex;
 		align-items: baseline;
-		gap: 16px;
-		padding: 9px 0;
+		gap: var(--space-4);
+		padding: var(--space-2) 0;
 		border-top: 1px solid var(--border);
 	}
 
@@ -152,39 +153,39 @@ import { url } from "../data/site.js";
 		flex: 0 0 46%;
 		flex-wrap: wrap;
 		align-items: baseline;
-		gap: 6px 0;
-		font-size: 16px;
+		gap: var(--space-2) 0;
+		font-size: var(--size-body);
 	}
 
 	.combo + .combo::before {
 		content: "or";
-		padding: 0 7px;
+		padding: 0 var(--space-2);
 		color: var(--text-faint);
-		font-size: 13px;
+		font-size: var(--size-small);
 	}
 
 	dd {
 		flex: 1 1 auto;
 		min-width: 0;
 		margin: 0;
-		font-size: 15px;
+		font-size: var(--size-body);
 	}
 
 	.sheet-footnote {
-		margin: 28px 0 0;
+		margin: var(--space-6) 0 0;
 		color: var(--text-soft);
 	}
 
 	@media (max-width: 900px) {
 		.sheet {
-			padding: 32px 20px 56px;
+			padding: var(--space-8) var(--space-5) var(--space-16);
 		}
 	}
 
 	@media (max-width: 520px) {
 		.row {
 			flex-direction: column;
-			gap: 4px;
+			gap: var(--space-1);
 		}
 	}
 
@@ -199,7 +200,7 @@ import { url } from "../data/site.js";
 
 		.sheet-groups {
 			columns: 2;
-			margin-top: 20px;
+			margin-top: var(--space-5);
 		}
 
 		section {

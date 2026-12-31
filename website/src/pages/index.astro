@@ -111,10 +111,10 @@ const features = [
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 22px;
+		gap: var(--space-6);
 		max-width: 880px;
 		margin: 0 auto;
-		padding: 72px 32px 40px;
+		padding: var(--space-16) var(--space-8) var(--space-10);
 		text-align: center;
 	}
 
@@ -131,20 +131,20 @@ const features = [
 		max-width: 620px;
 		margin: 0;
 		color: var(--text-soft);
-		font-size: 19px;
-		line-height: 1.55;
+		font-size: var(--size-large);
+		line-height: 1.5;
 	}
 
 	.hero-actions {
 		display: flex;
 		flex-wrap: wrap;
 		justify-content: center;
-		gap: 12px 16px;
-		margin: 6px 0 0;
+		gap: var(--space-3) var(--space-4);
+		margin: var(--space-2) 0 0;
 	}
 
 	.demo-section {
-		padding: 16px 32px 88px;
+		padding: var(--space-4) var(--space-8) var(--space-20);
 	}
 
 	.features {
@@ -153,30 +153,21 @@ const features = [
 	}
 
 	.features {
-		padding: 0 40px 72px;
-	}
-
-	.features-header {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 12px 24px;
-		margin-bottom: 24px;
+		padding: 0 var(--space-10) var(--space-16);
 	}
 
 	.features h2 {
-		margin: 0 0 1em 0;
+		margin: 0 0 var(--space-8);
 		text-align: center;
 		font-family: var(--font-display);
-		font-size: clamp(24px, 4vw, 40px);
+		font-size: var(--size-title);
 		letter-spacing: -0.01em;
 	}
 
 	.feature-cards {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-		gap: 20px;
+		gap: var(--space-5);
 		margin: 0;
 		padding: 0;
 		list-style: none;
@@ -185,18 +176,19 @@ const features = [
 	.feature-cards li {
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
-		padding: 26px;
+		gap: var(--space-3);
+		padding: var(--space-6);
 		border: 1px solid var(--border);
-		border-radius: 14px;
+		border-radius: var(--radius-large);
 		background: var(--surface);
 	}
 
 	.feature-keys {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px 14px;
+		gap: var(--space-2) var(--space-4);
 		min-height: 27px;
+			/* these are more like pictures than text, so they have a size of their own */
 		font-size: 17px;
 	}
 
@@ -212,9 +204,9 @@ const features = [
 	}
 
 	.feature-cards h3 {
-		margin: 4px 0 0;
+		margin: var(--space-1) 0 0;
 		font-family: var(--font-display);
-		font-size: 21px;
+		font-size: var(--size-large);
 	}
 
 	.feature-cards h3 a {
@@ -231,13 +223,8 @@ const features = [
 		color: var(--text-soft);
 	}
 
-	.features-more {
-		margin: 24px 0 0;
-		color: var(--text-soft);
-	}
-
 	.features-footer {
-		margin-top: 20px;
+		margin-top: var(--space-5);
 		text-align: right;
 	}
 
@@ -246,12 +233,12 @@ const features = [
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 20px 32px;
+		gap: var(--space-5) var(--space-8);
 		max-width: calc(var(--page-width) - 80px);
-		margin: 0 auto 88px;
-		padding: 32px 36px;
+		margin: 0 auto var(--space-20);
+		padding: var(--space-8);
 		border: 1px solid var(--accent-border);
-		border-radius: 14px;
+		border-radius: var(--radius-large);
 		background: var(--accent-tint);
 	}
 
@@ -261,9 +248,9 @@ const features = [
 	}
 
 	.callout h2 {
-		margin: 0 0 6px;
+		margin: 0 0 var(--space-2);
 		font-family: var(--font-display);
-		font-size: 26px;
+		font-size: var(--size-heading);
 	}
 
 	.callout p {
@@ -273,27 +260,27 @@ const features = [
 
 	@media (max-width: 1200px) {
 		.callout {
-			margin-left: 40px;
-			margin-right: 40px;
+			margin-left: var(--space-10);
+			margin-right: var(--space-10);
 		}
 	}
 
 	@media (max-width: 900px) {
 		.hero {
-			padding: 48px 20px 32px;
+			padding: var(--space-12) var(--space-5) var(--space-8);
 		}
 
 		.demo-section {
-			padding: 8px 20px 64px;
+			padding: var(--space-2) var(--space-5) var(--space-16);
 		}
 
 		.features {
-			padding: 0 20px 56px;
+			padding: 0 var(--space-5) var(--space-12);
 		}
 
 		.callout {
-			margin: 0 20px 64px;
-			padding: 26px 24px;
+			margin: 0 var(--space-5) var(--space-16);
+			padding: var(--space-6);
 		}
 	}
 </style>
