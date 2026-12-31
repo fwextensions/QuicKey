@@ -8,6 +8,28 @@ import {OptionsContext} from "./options-provider";
 import * as k from "@/background/constants";
 
 
+	// return the shortcut whose modifier is held down while navigating with the
+	// MRU key.  the menu and popup can use different modifiers, and we show the
+	// menu's, unless its shortcut isn't set, which is the default on Windows.
+function getNavigationShortcut(
+	{popup: menu, shortcutsByID})
+{
+	const popup = shortcutsByID?.[k.CommandIDs.OpenPopupCommand];
+	const usePopup = !menu.modifiers.length && popup?.modifiers.length > 0;
+	const {modifiers, key} = usePopup
+		? { modifiers: popup.modifiers, key: popup.baseKey }
+		: menu;
+
+	return {
+		modifier: modifiers[0] || k.DefaultPopupModifier,
+			// the MRU key is a single character, so it can't conflict with a
+			// key like tab
+		key: key?.length == 1 ? key : "",
+		windowName: usePopup ? "popup" : "menu"
+	};
+}
+
+
 export default class ShortcutSection extends React.Component {
 	static contextType = OptionsContext;
 
@@ -33,13 +55,12 @@ export default class ShortcutSection extends React.Component {
 		let validator = shortcut.validate;
 
 			// special-case the navigate button, which depends on the current
-			// Chrome keyboard shortcut for showing the QuicKey popup
+			// Chrome keyboard shortcut for showing the QuicKey menu or popup
 		if (shortcut.id == k.Shortcuts.MRUSelect) {
-			const {modifiers, key} = settings.chrome.popup;
-			const modifier = modifiers[0];
+			const {modifier, key, windowName} = getNavigationShortcut(settings.chrome);
 
 			label = shortcut.createLabel(modifier);
-			validator = shortcut.createValidator(modifier, key);
+			validator = shortcut.createValidator(modifier, key, windowName);
 		}
 
 			// default to an index-based key for fixed shortcuts
