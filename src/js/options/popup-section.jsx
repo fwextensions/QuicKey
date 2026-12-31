@@ -188,7 +188,7 @@ export default class PopupSection extends React.Component {
 						onChange={onChange}
 						style={{
 							width: "21em",
-							margin: "0 0 6em 0"
+							margin: "0 0 9em 0"
 						}}
 					>
 						{hideOptions}

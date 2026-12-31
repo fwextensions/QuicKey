@@ -1,4 +1,4 @@
-import React, { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import React, { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { IsFirefox, ResultsListRowHeight } from "@/background/constants";
 import log from "@/background/persistent-log";
@@ -117,6 +117,19 @@ export default forwardRef(function ResultsList(
 
 		return disableHoverSelect;
 	}, [items, visible]);
+
+
+		// an empty list is hidden with display: none, and Chrome puts its old
+		// scroll position back when it's shown again.  the virtualizer thinks the
+		// list is at the top by then, so it would render the first rows out of
+		// view and the list would look blank.  scrollToRow(0) can't prevent that,
+		// since it does nothing while there are no rows.  so start from the top
+		// whenever the list goes from empty to not, before it's painted.
+	useLayoutEffect(() => {
+		if (itemCount && scrollElementRef.current) {
+			scrollElementRef.current.scrollTop = 0;
+		}
+	}, [!itemCount]);
 
 
 		// keep the selected row scrolled into view, which react-virtualized

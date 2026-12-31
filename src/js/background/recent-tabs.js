@@ -31,7 +31,7 @@ function titleOrURL(
 	if (!tab) {
 		return "NO TAB";
 	} else {
-		return (tab.title || tab.url).slice(0, length);
+		return (tab.title || tab.url || "").slice(0, length);
 	}
 }
 
@@ -131,10 +131,11 @@ DEBUG && console.log("=== existing tabs", tabIDs.length, Object.keys(tabsByID).l
 		// create a dictionary of the new tabs by the URL and
 		// unsuspendURL, if any, so that a recent that had been
 		// saved unsuspended and then was later suspended could
-		// match up with the fresh, suspended tab
+		// match up with the fresh, suspended tab.  leave out tabs with no
+		// URL, so a recent that's also missing one can't match them.
 	freshTabs.forEach(tab => {
 		addURLs(tab);
-		freshTabsByURL[tab.url] = tab;
+		tab.url && (freshTabsByURL[tab.url] = tab);
 		tab.unsuspendURL && (freshTabsByURL[tab.unsuspendURL] = tab);
 	});
 
@@ -631,13 +632,21 @@ const t = performance.now();
 
 				if (tabIDs.length > 1) {
 					const uniqueClosedTabs = [];
+						// Chrome returns the sessions newest first, but one can
+						// come without a closing time.  the popup leaves out any
+						// tab that has no lastVisit, so give those the time of
+						// the session closed after them, which keeps their place
+						// in the list, or the current time if there isn't one.
+					let lastVisit = Date.now();
 
 						// convert the sessions to tab objects, including
 						// all the tabs in closed windows, and dedupe them
 						// by URL, keeping the most recent version of each
 					closedTabs.forEach(session => {
-							// session lastModified times are in Unix epoch
-						const lastVisit = session.lastModified * 1000;
+						if (session.lastModified > 0) {
+								// session lastModified times are in Unix epoch
+							lastVisit = session.lastModified * 1000;
+						}
 
 						[].concat(session.tab || session.window.tabs).forEach(tab => {
 							if (!(tab.url in tabsByURL) && !tab.url?.includes(PopupURL)) {

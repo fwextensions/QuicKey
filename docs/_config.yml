@@ -21,7 +21,7 @@ image: /img/search-box-open.png
 
 logo: /img/icon-300.png
 
-google_analytics: UA-108153491-1
+posthog_key: phc_9xd4G5AYHtZCBizFaVnQRsguCsDTTPmX0Sp0sQW20lN
 
 twitter:
   username: fwextensions
@@ -31,3 +31,7 @@ author:
   twitter: fwextensions
 
 rootPath: /QuicKey
+
+chrome_store_url: https://chromewebstore.google.com/detail/ldlghkoiihaelfnggonhjnfiabmaficg
+
+edge_store_url: https://microsoftedge.microsoft.com/addons/detail/mcjciddpjefdpndgllejgcekmajmehnd

@@ -7,9 +7,9 @@ import { resolve } from "path";
 export default defineConfig({
 	resolve: {
 		alias: {
-			"@": resolve(__dirname, "src/js"),
-			lodash: resolve(__dirname, "src/js/lib/lodont"),
-			cp: resolve(__dirname, "src/js/lib/cp"),
+			"@": resolve(import.meta.dirname, "src/js"),
+			lodash: resolve(import.meta.dirname, "src/js/lib/lodont"),
+			cp: resolve(import.meta.dirname, "src/js/lib/cp"),
 		},
 	},
 	test: {

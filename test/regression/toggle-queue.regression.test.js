@@ -38,6 +38,12 @@ vi.mock("@/background/page-trackers", () => ({
 	default: { background: { event: vi.fn(), exception: mocks.exception } },
 }));
 
+	// a shortcut is only handled by the context that has control, and a toggle
+	// in one without it doesn't wait for the activation
+vi.mock("@/shared/control", () => ({
+	default: { isHeld: () => true, onHeld: vi.fn(), claimWhenAvailable: vi.fn() },
+}));
+
 let toggleRecentTabs;
 
 

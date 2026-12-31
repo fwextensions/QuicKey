@@ -8,6 +8,7 @@ const ProtocolPattern = /^((chrome-extension:\/\/[^/]+\/suspended\.html#(?:.*&)?
 const FirefoxToolPattern = /\/mozapps\//;
 const TGSIconPath = "chrome-extension://klbibkeccnjlkjkiokjodocebajanakg/img/";
 const DefaultFaviconPath = "img/default-favicon.svg";
+const UntitledTitle = "Untitled";
 const FaviconURLPrefix = `chrome-extension://${chrome.runtime.id}/_favicon/?pageUrl=`;
 
 
@@ -15,7 +16,11 @@ export default function addURLs(
 	item,
 	unsuspend)
 {
-	let {url, favIconUrl} = item;
+		// some browsers, like Yandex, return tabs that have no url, and maybe
+		// no title.  default them here, since one throw would lose every tab
+		// in the list.  leave item.url as it was, because callers check it to
+		// see whether the tab has a URL.
+	const {url = "", favIconUrl} = item;
 	const unsuspendURL = url.replace(SuspendedURLPattern, "$1");
 
 	if (unsuspend) {
@@ -75,6 +80,10 @@ export default function addURLs(
 			// from some of its internal pages
 		item.faviconURL = DefaultFaviconPath;
 	}
+
+		// the results list expects a string, and needs something to show if
+		// there's no URL either
+	item.title = item.title || (url ? "" : UntitledTitle);
 
 	return item;
 }

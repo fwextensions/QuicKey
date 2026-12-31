@@ -14,6 +14,10 @@ const MenuBindings = [
 	[["mod+Enter", "mod+shift+Enter"], event => openItem(event, true)],
 		// stop ctrl/cmd-F from closing the popup and opening the find menu
 	["mod+F", () => {}],
+		// stop tab from moving the focus out of the popup, which would close it.
+		// other than the banner's close button, when that's showing, there's
+		// nothing else in the popup for it to move to.
+	[["Tab", "shift+Tab"], () => {}],
 	["Escape", event => self.clearQuery(event.target.value)],
 	[["Home", "End"], event => {
 		if (self.settings[k.HomeEndBehavior.Key] == k.HomeEndBehavior.ResultsList) {

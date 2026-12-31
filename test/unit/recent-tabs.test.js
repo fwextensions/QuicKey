@@ -290,6 +290,24 @@ describe("recent-tabs updateAll() / updateFromFreshTabs", () => {
 		await expect(recentTabs.updateAll()).resolves.toMatchObject({ pendingCount: 2 });
 	});
 
+	it("doesn't match a recent with no URL to a tab that has none either", async () => {
+		store._seed({
+			tabIDs: [10, 11],
+			tabsByID: {
+				10: { id: 10, windowId: 1, lastVisit: 100 },
+				11: { id: 11, url: "https://a.example.com/", windowId: 1, lastVisit: 200 },
+			},
+		});
+		chrome.tabs.query = vi.fn(() => Promise.resolve([
+			tab(20, undefined),
+			tab(21, "https://a.example.com/"),
+		]));
+
+		await recentTabs.updateAll();
+
+		expect(store._dump().tabIDs).toEqual([21]);
+	});
+
 	it("doesn't store the counts it reports to the caller", async () => {
 		store._seed({ tabIDs: [], tabsByID: {} });
 		chrome.tabs.query = vi.fn(() => Promise.resolve([]));
@@ -455,5 +473,75 @@ describe("recent-tabs getAll()", () => {
 		await recentTabs.getAll(false);
 
 		expect(chrome.tabs.query).toHaveBeenCalledTimes(2);
+	});
+
+	it("returns every tab when one of them has no URL", async () => {
+		chrome.tabs.query = vi.fn(() => Promise.resolve([
+			tab(1, "https://a.example.com/"),
+			tab(2, undefined),
+			tab(3, "https://c.example.com/"),
+		]));
+
+		const tabs = await recentTabs.getAll(false);
+
+		expect(tabs.map(({ id }) => id)).toEqual([1, 2, 3]);
+	});
+
+		// the popup's recents list skips anything without a lastVisit, and
+		// sorts the closed tabs by it, newest first
+	describe("closed tabs without a closing time", () => {
+		const closed = (name, lastModified) => ({
+			lastModified,
+			tab: { ...tab(undefined, `https://${name}.example.com/`), sessionId: name },
+		});
+
+		async function getClosedTabs(
+			sessions)
+		{
+			chrome.sessions.getRecentlyClosed = vi.fn(() => Promise.resolve(sessions));
+
+			const tabs = await recentTabs.getAll(true);
+
+			return tabs.filter(({ sessionId }) => sessionId);
+		}
+
+		it.each([undefined, 0])("get the time of the one closed after them (%s)", async (missing) => {
+			const tabs = await getClosedTabs([
+				closed("newest", 1000),
+				closed("untimed", missing),
+				closed("oldest", 500),
+			]);
+
+			expect(tabs.map(({ sessionId, lastVisit }) => [sessionId, lastVisit])).toEqual([
+				["newest", 1000000],
+				["untimed", 1000000],
+				["oldest", 500000],
+			]);
+		});
+
+		it("get the current time when nothing was closed after them", async () => {
+			const tabs = await getClosedTabs([
+				closed("untimed"),
+				closed("oldest", 500),
+			]);
+
+			expect(tabs.map(({ sessionId, lastVisit }) => [sessionId, lastVisit])).toEqual([
+				["untimed", Date.now()],
+				["oldest", 500000],
+			]);
+		});
+
+		it("are handled the same way in a closed window", async () => {
+			const tabs = await getClosedTabs([
+				closed("newest", 1000),
+				{ window: { tabs: [closed("first").tab, closed("second").tab] } },
+			]);
+
+			expect(tabs.map(({ sessionId, lastVisit }) => [sessionId, lastVisit])).toEqual([
+				["newest", 1000000],
+				["first", 1000000],
+				["second", 1000000],
+			]);
+		});
 	});
 });
