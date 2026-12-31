@@ -1,6 +1,7 @@
-// Acts out the shortcuts on the home page's feature cards, one card at a time,
-// like the key animations in the extension's options page.  Each .feature-keys
-// element has a data-anim attribute naming one of the animations below.
+// Acts out the shortcuts on the home page's feature cards and then the one in
+// the ctrl-tab callout, one at a time, like the key animations in the
+// extension's options page.  Each element that contains shortcuts to animate has
+// a data-anim attribute naming one of the animations below.
 
 const TapTime = 180;
 const CardDelay = 1100;
@@ -79,7 +80,7 @@ const animations = {
 	},
 };
 
-const cards = [...document.querySelectorAll(".feature-keys[data-anim]")];
+const cards = [...document.querySelectorAll("[data-anim]")];
 const visibleCards = new Set();
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let lastIndex = -1;

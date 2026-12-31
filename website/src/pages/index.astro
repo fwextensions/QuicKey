@@ -86,7 +86,7 @@ const features = [
 
 		<section class="callout">
 			<div>
-				<h2>Want to use <Keys combo={shortcuts.ctrlTab} /> instead?</h2>
+				<h2>Want to use <span data-anim="hold"><span><Keys combo={shortcuts.ctrlTab} /></span></span> instead?</h2>
 				<p>With a little extra work, QuicKey can respond to the Holy Grail of keyboard shortcuts.</p>
 			</div>
 			<a class="button button-large button-secondary" href={url("/ctrl-tab/")}>Learn how</a>
@@ -202,13 +202,13 @@ const features = [
 
 		/* a pressed key moves down and its shadow moves up by the same amount, which
 		   leaves an outline of the key where it was */
-	.feature-keys :global(kbd) {
+	[data-anim] :global(kbd) {
 		transition: transform 0.1s ease-out, box-shadow 0.1s ease-out;
 	}
 
-	.feature-keys :global(kbd.pressed) {
-		box-shadow: 0 -6px 0 var(--border);
-		transform: translateY(6px);
+	[data-anim] :global(kbd.pressed) {
+		box-shadow: 0 -0.45em 0 var(--border);
+		transform: translateY(0.45em);
 	}
 
 	.feature-cards h3 {
