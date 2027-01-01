@@ -11,6 +11,10 @@ Steps 1 to 7 are refactors. Behavior shouldn't change, and each step leaves
 `npm run test:all` green and can ship on its own. The exceptions are steps 4a, 4b
 and 6e, which are bug fixes, and 5, 6b and 6c, which say what they change.
 
+Step 8 was added on 2026-12-30, after an architecture review of the finished
+steps 1 to 7. Its pieces 8a, 8c and 8d are refactors too, and 8b says what it
+changes.
+
 
 ## Status
 
@@ -29,8 +33,13 @@ and 6e, which are bug fixes, and 5, 6b and 6c, which say what they change.
 | 6d | One function that decides what each shortcut does | done, checked in Chrome |
 | 6e | Hold presses until the popup page is ready | done, checked in Chrome |
 | 7 | Cleanup | done, checked in Chrome |
+| 8a | Rename `background.js` to `worker.js` | not started |
+| 8b | The controller chooses between the menu and the popup | not started |
+| 8c | A module for the worker's end of the popup's port | not started |
+| 8d | A module for the page's end, and one list of the port's messages | not started |
 
-All the steps are done. Repeat "Checks in Chrome" below after each step.
+Steps 1 to 7 are done. Step 8 waits for the next fix on `dev` and a rebase of
+`v3` onto it. Repeat "Checks in Chrome" below after each step.
 
 An earlier attempt at steps 1 to 4 is on `claude/optimistic-davinci-yit9ru`,
 based on c099c0a. `dev` never took it, and has since moved 58 commits. Merging
@@ -623,6 +632,144 @@ Nothing sends runtime messages after step 4, so `sw.js` no longer caches
 `sw-event-cache.test.js` and `sw-load-failure.test.js`. `sw-closed-port.test.js`
 didn't need a change, since it only uses the ports' own `onMessage`.
 
+### Step 8: a module for each end of the popup's port
+
+This is candidate 1 of the review in `.plans/architecture-review-2026-12-30.html`.
+`popupLink` has two adapters, and neither is a module. The worker's is about 110
+lines of state and listeners spread through `background.js`. The page's is
+written inline in `App.componentDidMount()`, which no test runs. Step 6b gave the
+menu's port a module, `menuState.js`. This does the same for the popup's port, at
+both ends.
+
+Every piece edits `background.js`, `app.jsx` or `commandHandlers.js`, the three
+files `dev` changes most. So don't start until the next fix is on `dev` and `v3`
+has been rebased onto it.
+
+There are four pieces, each committed separately, in this order.
+
+#### 8a: rename `background.js` to `worker.js`
+
+The name is from before the service worker. `sw.js` keeps its name, since the
+manifest points at it, and it only holds events until the rest has loaded.
+
+Renamed with the file:
+
+- its entry and output name in `build/scripts/build.mjs`
+- the `importScripts()` call in `sw.js`
+- `globalThis.backgroundLoaded`, which becomes `workerLoaded`
+- the imports and mentions in about 20 test files, and the two test files named
+  after it
+
+Two names stay as they are:
+
+- The `background/` folder. The popup and options pages import nine of its
+  modules, so it's the shared folder in all but name. That's finding 8 above.
+- `trackers.background`. Its name is sent to analytics as `/background.html`, and
+  changing it would split the history.
+
+#### 8b: the controller chooses between the menu and the popup
+
+`popupLink` only reaches the popup. `isMenuConnected()` goes, and `notify()` no
+longer sends to the menu first. `menuState` gets a `notify()` that posts to the
+menu's port, which it already owns in every context. The controller reads
+whether the menu is connected from `menuState`, and sends each message to the
+page it's for:
+
+| Message | Goes to |
+|---|---|
+| `modifySelected` | the menu if it's open, or else the popup, as now |
+| `showWindow` | the popup, as now |
+| `stopNavigatingRecents` | the popup, always |
+| `tabActivated` | the menu if it's open, or else the popup, and only when a popup page exists, as now |
+
+The rule that the menu comes first was in the worker's adapter only. The page's
+adapter said there was never a menu, though `menuState` in that page does track
+the menu's port.
+
+Behavior changes:
+
+- When the popup page holds control and the menu is open, a message for the menu
+  reaches the menu. It went to the popup page before.
+- `stopNavigatingRecents` always reaches the popup. The worker sent it to the menu
+  when the menu was open, so the popup's `navigatingRecents` flag stayed set, and
+  the popup doesn't hide on blur while it is. That took a toggle queued while
+  navigating recents, with the menu opened before it ran. It's from reading the
+  code, and hasn't been reproduced in Chrome.
+
+The popup doesn't depend on the messages the menu takes. It ignores
+`tabActivated` while it's hidden, and `showWindow()` reloads the tabs each time
+it's shown. `modifySelected` carries no state.
+
+Tests: the two menu cases in `background-popup-link.test.js` move to tests of the
+controller, which connect a `menu` port to the real `menuState`. New cases cover
+the popup page holding control with the menu open, and `stopNavigatingRecents`
+reaching the popup while the menu is open. The fake in `test/support/popup-link.js`
+loses `menuConnected`.
+
+#### 8c: the worker's end
+
+`createPopupLink({ popupWindow })` in `src/js/background/popup-link.js` returns the
+`popupLink` that `worker.js` passes to `startController()`. It's a function that
+takes the popup window, not a module of top-level state like `menuState.js`, so a
+test can give it a small fake and get fresh state each time. The reason this plan
+gave for avoiding a factory was re-indenting `commandHandlers.js`, and this is a
+new file.
+
+It owns everything the worker knows about the popup's page:
+
+- the page's port, through its own `runtime.onConnect` listener for ports named
+  `popup`
+- whether the page is ready, and how long a new window's page has to connect
+- the held messages, their age limit, and dropping them when the popup is hidden
+  or closed
+- closing the popup's window when its page's port disconnects
+- connecting to a popup page that was already open when the worker started
+
+`worker.js` keeps a listener for what concerns both ports, which is clearing
+`startingUp` and `state.activeTab`, and for the menu's pick check and
+double-press.
+
+The connect to an open popup page dispatches a fake `runtime.onConnect` now, which
+every listener in the worker gets. The new module can call its own handler
+instead. Check that `worker.js` still clears `startingUp` and `state.activeTab`
+for that port, as it does through the dispatch.
+
+Tests: a new test at the module's interface, with a handmade port and a fake
+popup window. The held-message cases move there from
+`background-popup-link.test.js`. That file keeps one or two cases that load
+`worker.js` to check the wiring, and loses the rest.
+
+#### 8d: the page's end, and the port's messages
+
+`src/js/popup/worker-link.js` is the page's connection to the worker. The popup
+page and the menu's page both use it. It owns:
+
+- the port that `init.js` connected
+- swapping to the port a new worker connects, in the popup page
+- telling the worker the page is ready, and again after a swap
+- reporting a pick or an esc
+- handing the controller's messages to `popupApi`
+- the `popupLink` that makes direct calls, for the page's own controller
+
+`App` keeps `popupApi`, `getHandoff()` and the call to `startController()`, since
+those read its own fields.
+
+`src/js/shared/port-messages.js` names the port's messages and the two port
+names. Both ends import it, and so do `double-press.js` and `main.js`. A message
+is always an object with a `message` key. Now some are bare strings, and two
+parsers accept either. `MaxPopupLifetime` in `double-press.js` becomes
+`MaxMenuLifetime`, since it times the menu.
+
+`init.js` is a static script and can't import, so it keeps its literals. A test
+reads its source and checks the port names, the lock name and the shape of
+`menuKey` against the modules that depend on them.
+
+Tests: `worker-link.js` on its own, with a handmade port. Then both real ends
+joined by a connected pair of ports, from a new helper in `test/support/`. That
+covers a press held until the page says it's ready, and the port swap and second
+`popupReady` after a worker restart. Neither has a test now. The chrome fake's
+`connect()` stays as it is.
+
 
 ## Risks and open questions
 
@@ -675,3 +822,14 @@ leaving the worker idle for about a minute, so the popup page has control.
   in the list. Try this with each hide behavior.
 - Double-press the menu's shortcut a few times in a row. Each one should switch to
   the previous tab right away.
+
+For step 8b, with the popup page in control:
+
+- Open the menu and use the shortcuts that move its selection. The selection
+  should move in the menu, and the popup shouldn't appear.
+- Start navigating recents in the popup, open the menu and close it, then press
+  the toggle shortcut. The popup should hide when the tab switches.
+
+For steps 8c and 8d, with the popup showing, stop the worker and press the
+popup's shortcut. The selection should move down once, which shows that the new
+worker connected to the page and the page said it was ready again.
