@@ -8,7 +8,7 @@ comments: true
 # Release history
 
 
-## 2.5.7 - 2026-12-31
+## 2.5.7 - 2027-01-01
 
 ### Fixed
 
