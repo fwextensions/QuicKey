@@ -1039,10 +1039,9 @@ export default class App extends React.Component {
 			// pass the data we got from storage to settings so it
 			// doesn't have to get its own copy of it
 		this.settings = await settings.get(data);
-		shortcuts.update(this.settings);
 
-			// update the modifier event name based on the latest settings, in
-			// case the keyboard shortcut has been changed
+			// update the shortcuts and the modifier event name based on the
+			// latest settings, in case the keyboard shortcut has been changed
 		this.updateMRUModifier();
 
 		if (this.settings.usePinyin) {
@@ -1074,6 +1073,10 @@ export default class App extends React.Component {
 		}
 
 		this.mruModifier = this.settings.chrome.shortcutsByID[commandID]?.modifierEventName;
+
+			// the keys that move the selection while the modifier is held down
+			// also depend on which shortcut opened the window
+		shortcuts.update(this.settings, commandID);
 	}
 
 

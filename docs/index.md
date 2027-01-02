@@ -205,7 +205,7 @@ You can also copy the URL and title of the selected tab, bookmark or history ite
 
 ## Privacy policy
 
-*QuicKey* can't access or manipulate the content of any pages you visit, and doesn't transmit any information other than some anonymized performance metrics to Google Analytics and PostHog.  See the [privacy policy](./privacy) for details.
+*QuicKey* can't access or manipulate the content of any pages you visit, and doesn't transmit any information other than some anonymized performance and usage metrics to Google Analytics and PostHog.  See the [privacy policy](./privacy) for details.
 
 For the technically-minded, you can inspect *QuicKey*'s code on [GitHub](https://github.com/fwextensions/QuicKey).
 

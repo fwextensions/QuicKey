@@ -55,7 +55,8 @@ export default {
 			},
 			createValidator: function(
 				modifier,
-				chromeKey)
+				chromeKey,
+				windowName)
 			{
 					// don't allow space as a navigation key
 				const chromeKeyPattern = new RegExp("[ " + chromeKey + "]", "i");
@@ -72,9 +73,9 @@ export default {
 						isKeyAllowed: isKeyAllowed,
 						isShortcutValid: isKeyAllowed && baseKey,
 						errorMessage: (matchesChromeKey &&
-							<span><b>{key.toUpperCase()}</b> is already in use for opening the QuicKey menu</span>) ||
+							<span><b>{key.toUpperCase()}</b> is already in use for opening the QuicKey {windowName}</span>) ||
 							(modifiers.length &&
-							<span>This key is used with <b>{modifier}</b> to navigate the QuicKey menu</span>)
+							<span>This key is used with <b>{modifier}</b> to navigate the QuicKey {windowName}</span>)
 					};
 				};
 			}

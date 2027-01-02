@@ -8,6 +8,17 @@ comments: true
 # Release history
 
 
+## 2.5.7 - 2027-01-01
+
+### Fixed
+
+* Pressing <kbd>↑</kbd> or <kbd>↓</kbd> while still holding <kbd>alt</kbd> after opening the popup window with <b><kbd>alt</kbd><kbd>Q</kbd></b> didn't move the selection if the toolbar menu's shortcut wasn't set, or didn't use <kbd>alt</kbd>.
+* Typing a capital <kbd>W</kbd> in the search box moved the selection instead if the toolbar menu's shortcut wasn't set.
+* The *Keyboard shortcuts* section of the options page didn't show which modifier key to hold while moving the selection if the toolbar menu's shortcut wasn't set.
+* When the browser's language wasn't English, releasing the modifier key in the popup window might not switch to the selected tab.
+* In Edge, *QuicKey* shortcuts that used an arrow or page key didn't work in the menu or popup window.
+
+
 ## 2.5.6 - 2026-12-30
 
 ### Changed

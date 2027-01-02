@@ -3,10 +3,7 @@ import getDefaultSettings from "./get-default-settings";
 import getChromeShortcuts from "./get-chrome-shortcuts";
 import {ModifierEventNames} from "@/options/key-constants";
 import {areShortcutsIdentical, getKeysFromShortcut} from "@/options/shortcut-utils";
-import {IsMac, Platform} from "./constants";
-
-
-const DefaultPopupModifier = IsMac ? "ctrl" : "alt";
+import {DefaultPopupModifier, Platform} from "./constants";
 
 
 function extractSettings(

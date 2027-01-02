@@ -1,5 +1,6 @@
 import ShortcutManager from "./shortcut-manager";
 import * as k from "@/background/constants";
+import {areShortcutsIdentical} from "@/options/shortcut-utils";
 
 
 const EmptyOrSpacePattern = /^(?:\s*|.*\s)$/;
@@ -79,6 +80,7 @@ const ShiftShortcuts = {
 	[k.Shortcuts.MoveTabRight]: 1
 };
 const {
+	OpenMenuCommand,
 	OpenPopupCommand,
 	FocusPopupCommand,
 	PreviousTabCommand,
@@ -144,28 +146,74 @@ function createShiftedShortcut(
 }
 
 
+	// return the modifiers the user is holding down after pressing the shortcut
+	// for commandID.  Chrome doesn't always have a shortcut for it (it never
+	// assigns our default of alt-E for the menu on Windows, for instance, since
+	// that opens its own menu), so fall back to the platform's default modifier.
+	// without one, just pressing shift-W would move the selection.
+function getHeldModifiers(
+	{popup, shortcuts},
+	commandID)
+{
+	const {modifiers = []} = (commandID == OpenMenuCommand)
+		? popup
+		: shortcuts.find(({id}) => id == commandID) || {};
+
+	return modifiers.length ? modifiers : [k.DefaultPopupModifier];
+}
+
+
+	// return the shortcuts for moving down and up with the MRU key
+function getMRUKeyShortcuts(
+	shortcuts,
+	modifiers,
+	commandID)
+{
+	const mruSelectKey = shortcuts[k.Shortcuts.MRUSelect];
+	const down = joinKeys(modifiers, mruSelectKey);
+	const up = joinKeys(modifiers.concat("shift"), mruSelectKey);
+
+		// when ctrl-tab opens the popup, ctrl-W has to keep closing the selected
+		// tab, so don't override any of the customizable shortcuts there.  in
+		// the menu, the MRU key takes precedence.
+	if (commandID != OpenMenuCommand
+			&& Object.keys(Handlers).some(id => shortcuts[id]
+				&& areShortcutsIdentical(shortcuts[id], down))) {
+		return [];
+	}
+
+	return [down, up];
+}
+
+
 export default {
+		// commandID is the command whose shortcut opened the menu or popup
 	update: function(
-		settings)
+		settings,
+		commandID = OpenMenuCommand)
 	{
-		const {
+		const {shortcuts, chrome: {shortcuts: chromeShortcuts}} = settings;
+		const heldModifiers = getHeldModifiers(settings.chrome, commandID);
+			// shift reverses the direction of the MRU key, so if the popup's
+			// shortcut includes it, the arrows should work with or without it
+		const unshiftedModifiers = heldModifiers.filter(modifier => modifier != "shift");
+		const [mruDown, mruUp] = getMRUKeyShortcuts(
 			shortcuts,
-			chrome: {
-// TODO: get rid of popup special case here and use shortcutsByID instead
-				popup: {modifiers: popupModifiers},
-				shortcuts: chromeShortcuts}
-		} = settings;
-		const mruSelectKey = shortcuts[k.Shortcuts.MRUSelect];
+			commandID == OpenMenuCommand ? heldModifiers : unshiftedModifiers,
+			commandID
+		);
 		const selectDownShortcuts = [
-			joinKeys(popupModifiers, "ArrowDown"),
-			joinKeys(popupModifiers, mruSelectKey),
+			joinKeys(heldModifiers, "ArrowDown"),
+			joinKeys(unshiftedModifiers, "ArrowDown"),
+			mruDown,
 			findShortcut(chromeShortcuts, PreviousTabCommand),
 			findShortcut(chromeShortcuts, OpenPopupCommand),
 			findShortcut(chromeShortcuts, FocusPopupCommand)
 		];
 		const selectUpShortcuts = [
-			joinKeys(popupModifiers, "ArrowUp"),
-			joinKeys(popupModifiers.concat("shift"), mruSelectKey),
+			joinKeys(heldModifiers, "ArrowUp"),
+			joinKeys(unshiftedModifiers, "ArrowUp"),
+			mruUp,
 			findShortcut(chromeShortcuts, NextTabCommand),
 			createShiftedShortcut(chromeShortcuts, OpenPopupCommand),
 			createShiftedShortcut(chromeShortcuts, FocusPopupCommand)
@@ -193,7 +241,7 @@ export default {
 		});
 
 			// add handlers for navigating up and down with the MRU key,
-			// plus the modifiers used to open the popup.  pass true to let
+			// plus the modifiers used to open the window.  pass true to let
 			// the app know the MRU key was used, so that when the modifier
 			// up event happens, the selected tab will be switched to
 			// (unlike the plain up/down arrow keys bound above).
